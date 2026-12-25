@@ -27,9 +27,8 @@ impl vars::Context for SysContext {
 pub fn execute(action: &Action) -> anyhow::Result<()> {
     match action {
         Action::Insert { text } => {
-            let out = vars::evaluate(text, &SysContext)?;
             sys::wait_modifiers_released(MODIFIER_TIMEOUT);
-            insert_text(&out)
+            insert_template(text)
         }
         Action::ClipboardTransform { pipeline, paste } => {
             let mut cb = arboard::Clipboard::new().context("tidak bisa membuka clipboard")?;
@@ -57,6 +56,13 @@ pub fn execute(action: &Action) -> anyhow::Result<()> {
             Ok(())
         }
     }
+}
+
+/// Evaluasi `#{variabel}` pada `text` lalu sisipkan hasilnya di kursor.
+/// Dipakai aksi hotkey `insert` dan juga text expander.
+pub fn insert_template(text: &str) -> anyhow::Result<()> {
+    let out = vars::evaluate(text, &SysContext)?;
+    insert_text(&out)
 }
 
 fn insert_text(text: &str) -> anyhow::Result<()> {

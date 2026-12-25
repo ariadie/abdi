@@ -4,7 +4,7 @@
 //! menjalankan message loop (`sys::pump_messages`). Aksi dieksekusi di thread terpisah
 //! agar loop tidak tertahan.
 
-use crate::{actions, logging, paths, sys};
+use crate::{actions, expander, logging, paths, sys};
 use abdi_core::{keys, Action, HotkeysFile};
 use anyhow::{anyhow, Context as _};
 use global_hotkey::{
@@ -41,8 +41,11 @@ pub fn run() -> anyhow::Result<()> {
         tracing::info!("hotkeys.toml bawaan dibuat di {}", paths::config_dir().display());
     }
 
+    load_snippets(); // ekspansi teks siap sebelum menu dibangun
+
     // ---- tray ----------------------------------------------------------------
     let item_pause = CheckMenuItem::new("Jeda hotkey", true, false, None);
+    let item_expander = CheckMenuItem::new("Ekspansi otomatis (snippet)", true, expander::is_enabled(), None);
     let item_reload = MenuItem::new("Muat ulang konfigurasi", true, None);
     let item_edit = MenuItem::new("Edit hotkeys.toml (Notepad)", true, None);
     let item_folder = MenuItem::new("Buka folder konfigurasi", true, None);
@@ -59,6 +62,7 @@ pub fn run() -> anyhow::Result<()> {
         &item_edit,
         &item_folder,
         &item_autostart,
+        &item_expander,
         &PredefinedMenuItem::separator(),
         &item_about,
         &item_quit,
@@ -82,6 +86,12 @@ pub fn run() -> anyhow::Result<()> {
             tracing::error!("{e}");
             notify("Konfigurasi bermasalah", &format!("{e}\n\nAbdi berjalan tanpa hotkey sampai konfigurasi diperbaiki (menu tray -> Muat ulang konfigurasi)."));
         }
+    }
+
+    // ---- text expander ---------------------------------------------------------
+    if let Err(e) = expander::install() {
+        tracing::error!("{e}");
+        notify("Text expander gagal", &format!("{e}\n\nHotkey tetap berfungsi."));
     }
 
     // ---- loop ----------------------------------------------------------------
@@ -114,6 +124,7 @@ pub fn run() -> anyhow::Result<()> {
                         notify("Konfigurasi bermasalah", &format!("{e}\n\nKonfigurasi sebelumnya tetap dipakai."));
                     }
                 }
+                load_snippets();
             } else if id == item_edit.id() {
                 spawn_quietly("notepad.exe", &paths::hotkeys_file().to_string_lossy());
             } else if id == item_folder.id() {
@@ -129,6 +140,9 @@ pub fn run() -> anyhow::Result<()> {
                     }
                 }
                 item_autostart.set_checked(sys::autostart_enabled(AUTOSTART_VALUE));
+            } else if id == item_expander.id() {
+                expander::set_enabled(!expander::is_enabled());
+                item_expander.set_checked(expander::is_enabled());
             } else if id == item_about.id() {
                 let _ = actions::execute(&Action::About);
             }
@@ -145,8 +159,48 @@ pub fn run() -> anyhow::Result<()> {
     }
 
     hk.clear();
+    expander::unhook();
     tracing::info!("Abdi berhenti");
     Ok(())
+}
+
+/// Baca `snippets.toml` dan terapkan ke expander. File yang hilang dibuat
+/// bawaan (ekspansi idle sampai ada snippet); galat parse mematikan ekspansi
+/// agar ketikan normal tidak pernah terganggu.
+fn load_snippets() {
+    let path = paths::snippets_file();
+    let src = match std::fs::read_to_string(&path) {
+        Ok(s) => Some(s),
+        Err(_) => match std::fs::write(&path, abdi_core::snippet::DEFAULT_SNIPPETS_TOML) {
+            Ok(()) => {
+                tracing::info!("snippets.toml bawaan dibuat di {}", paths::config_dir().display());
+                Some(abdi_core::snippet::DEFAULT_SNIPPETS_TOML.to_string())
+            }
+            Err(e) => {
+                tracing::error!("tidak bisa membuat snippets.toml: {e}");
+                None
+            }
+        },
+    };
+    let Some(src) = src else {
+        expander::apply(false, Vec::new());
+        return;
+    };
+    match abdi_core::snippet::SnippetsFile::parse(&src) {
+        Ok(f) => {
+            let aktif = f.snippets.iter().filter(|s| s.enabled).count();
+            tracing::info!("expander: {} snippet aktif (ekspansi {})", aktif, if f.enabled { "on" } else { "off" });
+            expander::apply(f.enabled && aktif > 0, f.snippets);
+        }
+        Err(e) => {
+            tracing::error!("snippets.toml: {e}");
+            expander::apply(false, Vec::new());
+            notify(
+                "snippets.toml bermasalah",
+                &format!("{e}\n\nEkspansi teks dimatikan sampai file diperbaiki (menu tray -> Muat ulang konfigurasi)."),
+            );
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

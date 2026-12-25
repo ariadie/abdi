@@ -10,7 +10,7 @@ use windows_sys::Win32::System::Registry::{
 use windows_sys::Win32::System::Threading::CreateMutexW;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP,
-    KEYEVENTF_UNICODE, VK_CONTROL, VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SHIFT, VK_TAB,
+    KEYEVENTF_UNICODE, VK_BACK, VK_CONTROL, VK_LWIN, VK_MENU, VK_RETURN, VK_RWIN, VK_SHIFT, VK_TAB,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, MessageBoxW, MsgWaitForMultipleObjects, PeekMessageW, TranslateMessage,
@@ -127,6 +127,16 @@ pub fn send_ctrl_v() -> anyhow::Result<()> {
         key(VK_V, 0, KEYEVENTF_KEYUP),
         key(VK_CONTROL, 0, KEYEVENTF_KEYUP),
     ])
+}
+
+/// Kirim `n` tombol Backspace (dipakai text expander untuk menghapus keyword).
+pub fn send_backspaces(n: usize) -> anyhow::Result<()> {
+    let mut inputs = Vec::with_capacity(n * 2);
+    for _ in 0..n {
+        inputs.push(key(VK_BACK, 0, 0));
+        inputs.push(key(VK_BACK, 0, KEYEVENTF_KEYUP));
+    }
+    send(&inputs)
 }
 
 /// Ketik teks langsung sebagai karakter Unicode. Baris baru -> Enter, Tab -> Tab.
