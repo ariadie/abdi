@@ -14,8 +14,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, MessageBoxW, MsgWaitForMultipleObjects, PeekMessageW, TranslateMessage,
-    IDOK, MB_DEFBUTTON1, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_OKCANCEL, MSG, PM_REMOVE,
-    QS_ALLINPUT, WM_QUIT,
+    IDOK, MB_DEFBUTTON1, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_OKCANCEL,
+    MB_SETFOREGROUND, MB_TOPMOST, MSG, PM_REMOVE, QS_ALLINPUT, WM_QUIT,
 };
 
 /// Penanda `dwExtraInfo` untuk input yang disuntikkan Abdi sendiri ("ADBI").
@@ -55,15 +55,24 @@ impl Drop for SingleInstance {
 }
 
 /// Dialog pesan sederhana (memblokir; panggil dari thread terpisah bila perlu).
+/// Selalu tampil paling depan: dipanggil dari thread latar belakang, dialog
+/// default-nya bisa tersembunyi di balik jendela aktif.
 pub fn message_box(title: &str, text: &str) {
     let (t, c) = (wide(title), wide(text));
     unsafe {
-        MessageBoxW(std::ptr::null_mut(), c.as_ptr(), t.as_ptr(), MB_OK | MB_ICONINFORMATION);
+        MessageBoxW(
+            std::ptr::null_mut(),
+            c.as_ptr(),
+            t.as_ptr(),
+            MB_OK | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND,
+        );
     }
 }
 
 /// Dialog konfirmasi OK/Batal (ikon peringatan, OK = pilihan bawaan).
 /// Mengembalikan `true` bila OK ditekan (Enter); Esc/Batal mengembalikan `false`.
+/// MB_TOPMOST + MB_SETFOREGROUND wajib: saat komputer hang, dialog panik harus
+/// muncul di atas aplikasi yang hang dan langsung menerima Enter.
 pub fn message_box_confirm(title: &str, text: &str) -> bool {
     let (t, c) = (wide(title), wide(text));
     unsafe {
@@ -71,7 +80,7 @@ pub fn message_box_confirm(title: &str, text: &str) -> bool {
             std::ptr::null_mut(),
             c.as_ptr(),
             t.as_ptr(),
-            MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON1,
+            MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON1 | MB_TOPMOST | MB_SETFOREGROUND,
         ) == IDOK
     }
 }
