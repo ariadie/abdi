@@ -1,0 +1,5 @@
+# Repositori ini berada di dalam folder mirror Google Drive.
+# Artefak build (target/) berukuran >1 GB dan berubah tiap kompilasi, jadi
+# dipindahkan ke luar Drive agar tidak ikut tersinkronisasi.
+[build]
+target-dir = "D:/cargo-target/abdi"
