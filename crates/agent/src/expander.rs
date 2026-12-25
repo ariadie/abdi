@@ -94,6 +94,7 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     let suntikan_lain = kb.flags & LLKHF_INJECTED != 0;
 
     if wparam as u32 == WM_KEYDOWN && !milik_sendiri && !suntikan_lain {
+        crate::panic::observe(kb.vkCode as u16); // tombol panik Esc×5
         if any_modifier_down() {
             // Shortcut/IME: buffer tidak lagi mewakili ketikan biasa.
             clear_buffer();
