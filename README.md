@@ -10,8 +10,8 @@ text expander (snippet), tombol panik Esc×5, tray, autostart.
 
 ```
 abdi/
-├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext
-└─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook) + biner `import-beeftext.exe`
+├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext, tombol panik
+└─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook, tombol panik) + biner `import-beeftext.exe`
 ```
 
 ## Membangun dan menjalankan (di Windows 11)
@@ -38,10 +38,11 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 | Menu | Fungsi |
 |---|---|
 | Jeda hotkey | melepas semua hotkey sementara (tombol kembali normal di semua aplikasi) |
-| Muat ulang konfigurasi | baca ulang `hotkeys.toml`; bila ada galat, konfigurasi lama tetap dipakai |
+| Muat ulang konfigurasi | baca ulang `hotkeys.toml` **dan** `snippets.toml`; bila ada galat, konfigurasi lama tetap dipakai |
 | Edit hotkeys.toml | buka di Notepad |
 | Buka folder konfigurasi | buka `%APPDATA%\abdi` di Explorer |
 | Jalankan saat login | tulis/hapus `HKCU\...\Run` (tanpa hak admin) |
+| Ekspansi otomatis (snippet) | nyalakan/matikan text expander tanpa keluar dari program |
 | Tentang Abdi / Keluar | |
 
 ## Hotkey bawaan
@@ -125,7 +126,6 @@ action = { type = "insert", text = "Catatan #{date:dd MMMM yyyy}: " }
 * Aplikasi yang berjalan sebagai **Administrator** tidak menerima input yang disuntikkan agen biasa (UIPI). Abdi mencatatnya di log.
 * Nama bulan/hari (`MMMM`, `dddd`) saat ini berbahasa Inggris; lokal Indonesia menyusul.
 * Hotkey global menimpa pintasan aplikasi untuk kombinasi yang sama (Ctrl+Shift+C/D/A dll. dipakai browser dan editor). Gunakan menu "Jeda hotkey" atau ubah kombinasinya.
-* Bagian `agent` belum diuji di mesin Windows sungguhan; kode sudah lolos pemeriksaan tipe terhadap API Win32 dan crate tray/hotkey, dan `core` memiliki 16 tes otomatis.
 
 ## Peta jalan
 
