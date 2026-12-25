@@ -17,6 +17,10 @@ pub fn hotkeys_file() -> PathBuf {
     config_dir().join("hotkeys.toml")
 }
 
+pub fn snippets_file() -> PathBuf {
+    config_dir().join("snippets.toml")
+}
+
 /// Buat folder konfigurasi dan `hotkeys.toml` bawaan bila belum ada.
 /// Mengembalikan `true` bila file baru dibuat.
 pub fn ensure_default_config() -> std::io::Result<bool> {

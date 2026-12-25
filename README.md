@@ -1,16 +1,17 @@
 # Abdi
 
-Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust. Direncanakan menggantikan
-**AutoHotkey** dan **Beeftext**, lalu ditambah **monitor file/folder dengan log terenkripsi**.
+Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust. Menggantikan
+**AutoHotkey** (sejak v0.1) dan **Beeftext** (sejak v0.2); berikutnya **monitor file/folder dengan log terenkripsi**.
 
-Status: **MVP-A**: hotkey global, transformasi clipboard, penyisipan teks bervariabel, tray, autostart.
+Status: **0.2.0** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
+text expander (snippet), tray, autostart.
 
 ## Isi workspace
 
 ```
 abdi/
-├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config
-└─ crates/agent/   # biner `abdi.exe`: tray, hotkey global, clipboard, SendInput (khusus Windows)
+├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext
+└─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook) + biner `import-beeftext.exe`
 ```
 
 ## Membangun dan menjalankan (di Windows 11)
@@ -26,9 +27,10 @@ cargo build --release            # menghasilkan target\release\abdi.exe
 ```
 
 Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\hotkeys.toml` berisi 13 hotkey hasil
-terjemahan skrip AutoHotkey. Log ada di `%LOCALAPPDATA%\abdi\logs\`.
+terjemahan skrip AutoHotkey dan `%APPDATA%\abdi\snippets.toml` (text expander, kosong).
+Log ada di `%LOCALAPPDATA%\abdi\logs\`.
 
-**Penting:** tutup AutoHotkey (dan Beeftext bila nanti modul expander aktif) sebelum menjalankan Abdi.
+**Penting:** tutup AutoHotkey dan Beeftext sebelum menjalankan Abdi.
 Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daftar hotkey yang gagal.
 
 ## Menu tray
@@ -58,6 +60,29 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 
 Cara pakai transformasi: salin teks (Ctrl+C), tekan hotkey, hasilnya ditempel di kursor.
 Hasil transformasi juga tertinggal di clipboard (sama seperti skrip AutoHotkey lama).
+
+## Text expander (pengganti Beeftext)
+
+Ketik kata kunci → langsung diganti teksnya (ekspansi *instant*, tanpa perlu spasi/Enter).
+Kata kunci tidak membedakan huruf besar/kecil dan hanya diekspansi di awal kata
+(karakter sebelum kata kunci bukan alfanumerik). Saat menekan Ctrl/Alt/Win, ekspansi tidak
+pernah terjadi.
+
+```toml
+[[snippet]]
+keyword = ":ass~"
+text = "Assalamu'alaikum"
+# name (opsional), enabled = true (bawaan), case_insensitive = true (bawaan)
+```
+
+* `text` boleh memakai variabel yang sama dengan aksi `insert` (`#{date:...}`, `#{clipboard}`, dst.).
+* Import dari Beeftext:
+  `import-beeftext "%LOCALAPPDATA%\beeftext.org\Beeftext\comboList.json" -o "%APPDATA%\abdi\snippets.toml"`
+* Saklar: menu tray → **Ekspansi otomatis (snippet)**; perubahan file dibaca lewat
+  **Muat ulang konfigurasi**.
+* Batasan 0.2.0: snippet panjang (>120 karakter) ditempel lewat clipboard (isi clipboard
+  sebelumnya dipulihkan); layout karakter OEM mengikuti AS; aplikasi yang berjalan sebagai
+  Administrator menolak input suntikan; belum ada exclude per-aplikasi.
 
 ## Menulis hotkey sendiri
 
@@ -90,6 +115,6 @@ action = { type = "insert", text = "Catatan #{date:dd MMMM yyyy}: " }
 ## Peta jalan
 
 1. ✅ MVP-A: hotkey, transformasi clipboard, variabel, tray, autostart
-2. Text expander (hook keyboard, matcher, importer Beeftext) → matikan Beeftext
+2. ✅ Text expander (hook keyboard, matcher, importer Beeftext) → Beeftext dimatikan (v0.2.0)
 3. Modul `fsmon`: `notify` + log terenkripsi (X25519 + XChaCha20-Poly1305, kunci dibuka dengan password) + viewer
 4. Picker, per-app exclude, UI editor, mode admin opsional (USN Journal, ETW)

@@ -1,0 +1,171 @@
+{
+    "combos": [
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-01-06T11:34:36.393",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":ayra",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-01-06T11:35:22.690",
+            "name": "",
+            "snippet": "Aamiin yaa Rabbal  ’aalamiin",
+            "uuid": "{b9e0071b-52da-4963-88bd-eaa0f09525e4}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-01-06T11:35:45.930",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":waww",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-01-06T11:35:57.440",
+            "name": "Wa alaikumsalam warahmatullahi wabarakatuh",
+            "snippet": "Wa alaikumsalam warahmatullahi wabarakatuh",
+            "uuid": "{f450058c-d50a-44ad-a404-e22217d86084}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-01-06T11:41:07.611",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":ass~",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-07-31T11:44:49.719",
+            "name": "",
+            "snippet": "Assalamu'alaikum",
+            "uuid": "{17b0d59f-2946-4f34-a41c-306589df0c62}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-04-09T13:34:10.148",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":waal",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-04-09T13:34:30.584",
+            "name": "Wa alaikumsalam",
+            "snippet": "Wa alaikumsalam ",
+            "uuid": "{a7ecfb57-a070-482a-a9d0-e5926d13d0d7}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-04-17T16:30:25.927",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":apy",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-04-17T16:30:37.080",
+            "name": "",
+            "snippet": "animate_robot_movement.py",
+            "uuid": "{786546b6-f8e8-4c62-b0d4-03f9c4dd459e}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-07-19T21:40:15.627",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":dst",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-07-19T21:40:54.397",
+            "name": "",
+            "snippet": "\"paper\\Manuscripts\\Disertasi\\disertasi_ariadie.tex\"",
+            "uuid": "{50a39fe1-2aad-4dac-8352-9b46ba7e51c9}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-07-22T12:19:24.121",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":p03~",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-07-22T12:20:24.496",
+            "name": "",
+            "snippet": "\"paper\\Manuscripts\\Paper03_BISTE\\p03_formulation_BISTE_ver43i.pdf\"",
+            "uuid": "{6b03a773-eddf-4862-a62e-253f7df7da9a}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-07-22T12:19:45.236",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":p03f~",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-07-22T12:19:59.171",
+            "name": "",
+            "snippet": "\"D:\\GDrive\\@ProjectA\\moo-mrpp\\paper\\Manuscripts\\Paper03_BISTE\\p03_formulation_BISTE_ver43i.pdf\"",
+            "uuid": "{6250bf2b-9041-44e0-a882-808797e05adf}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-07-22T12:55:58.456",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":prm~",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-07-22T14:18:58.617",
+            "name": "",
+            "snippet": "Simpan hasil kajian dan action list (jika ada) yang dihasilkan ke sebuah file dokumentasi. Masukkan info prompt ini, tanggal, jam, nama agen AI dan info lain yang Anda anggap perlu ke dokumen md tersebut. Diskusikan dengan saya jika ada yang menurut Anda perlu persetujuan saya. Nama file dokumentasi adalah \"paper\\pasca-pkd\\dinamis_dist_20260719_fable.md\".",
+            "uuid": "{5abf95cd-87f5-4b2e-8d7e-59a50b353b11}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-07-22T14:18:41.588",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":arg~",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-07-22T14:18:49.482",
+            "name": "",
+            "snippet": "ariadie@mail.ugm.ac.id",
+            "uuid": "{c397d330-b6c3-48ed-9542-2be458729794}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-10-23T01:53:59.711",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":md~",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-10-23T01:54:14.782",
+            "name": "",
+            "snippet": "Saya ingin per tahap diskusi atau prompt termasuk data lama menjadi satu Section §, di mana per Section, Sub Section .1 berisi metadata dalam bentuk tabel berisi paling tidak nama agen, tanggal, jam, dan prompt yang digunakan.",
+            "uuid": "{07a34870-a62b-4683-8d35-a1a5f9366e95}"
+        },
+        {
+            "caseSensitivity": 0,
+            "creationDateTime": "2026-11-06T08:54:47.518",
+            "description": "",
+            "enabled": true,
+            "group": "{0202488d-ba9a-426a-959f-1af0fe97b17d}",
+            "keyword": ":dis~",
+            "matchingMode": 0,
+            "modificationDateTime": "2026-11-06T08:55:00.852",
+            "name": "",
+            "snippet": "Diskusikan dengan saya jika ada yang menurut Anda perlu persetujuan saya",
+            "uuid": "{ff3e4d52-9287-43f1-b345-3f4175216ee0}"
+        }
+    ],
+    "fileFormatVersion": 10,
+    "groups": [
+        {
+            "creationDateTime": "2026-01-06T11:34:06.727",
+            "description": "The default group.",
+            "enabled": true,
+            "modificationDateTime": "2026-01-06T11:34:06.727",
+            "name": "Default Group",
+            "uuid": "{0202488d-ba9a-426a-959f-1af0fe97b17d}"
+        }
+    ]
+}

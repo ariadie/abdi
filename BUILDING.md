@@ -60,6 +60,7 @@ cargo build --release
 |---|---|---|
 | `target\debug\abdi.exe` | ~7 MB | untuk pengembangan; lebih lambat |
 | `target\release\abdi.exe` | ~2,3 MB | dipakai untuk pemakaian harian & autostart |
+| `target\release\import-beeftext.exe` | ~300 KB | utilitas import `comboList.json` Beeftext → `snippets.toml` |
 
 Waktu build kasar di laptop kelas menengah: release bersih ±1 menit,
 inkremental ±20 detik.
@@ -118,7 +119,9 @@ Abdi adalah satu file exe tanpa installer dan tanpa dependensi runtime tambahan:
 1. Salin `target\release\abdi.exe` ke mesin/lokasi tujuan.
 2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (13 hotkey hasil
    terjemahan skrip AutoHotkey).
-3. Sesuaikan `hotkeys.toml`, lalu pilih "Jalankan saat login" dari tray.
+3. Sesuaikan `hotkeys.toml` dan `snippets.toml` (import combo Beeftext bila ada:
+   `import-beeftext "...\comboList.json" -o "%APPDATA%\abdi\snippets.toml"`), lalu pilih
+   "Jalankan saat login" dari tray.
 
 Konfigurasi dan log **tidak** ikut terkopot ke folder exe, jadi mengganti exe
 tidak menghapus konfigurasi.

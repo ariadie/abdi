@@ -15,6 +15,8 @@ mod actions;
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod expander;
+#[cfg(windows)]
 mod sys;
 
 #[cfg(windows)]

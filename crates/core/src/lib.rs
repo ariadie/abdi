@@ -4,17 +4,22 @@
 //! * [`step`]    – langkah transformasi clipboard (`Step`)
 //! * [`datefmt`] – format tanggal ala AutoHotkey → strftime
 //! * [`vars`]    – evaluator `#{variabel}` untuk teks yang disisipkan
+//! * [`snippet`] – model snippet text expander (pengganti Beeftext) + matcher
+//! * [`beeftext`] – importer `comboList.json` Beeftext → snippet Abdi
 //! * [`keys`]    – parser string hotkey, mis. "Ctrl+Shift+U"
 //! * [`config`]  – model `hotkeys.toml`
 
+pub mod beeftext;
 pub mod config;
 pub mod datefmt;
 pub mod keys;
+pub mod snippet;
 pub mod step;
 pub mod text;
 pub mod vars;
 
 pub use config::{Action, Hotkey, HotkeysFile};
+pub use snippet::{Snippet, SnippetsFile};
 pub use step::Step;
 
 #[derive(Debug, thiserror::Error)]
