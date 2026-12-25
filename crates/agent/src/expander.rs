@@ -105,6 +105,10 @@ unsafe extern "system" fn hook_proc(code: i32, wparam: WPARAM, lparam: LPARAM) -
     CallNextHookEx(std::ptr::null_mut(), code, wparam, lparam)
 }
 
+/// Tombol modifier: keydown-nya diabaikan (bukan penghapus buffer) — Shift/Ctrl/Alt
+/// dipakai sebagai kombinasi karakter (mis. Shift+`:`), bukan batas ketikan.
+const MODIFIER_VKS: [u16; 11] = [0x10, 0x11, 0x12, 0x5B, 0x5C, 0xA0, 0xA1, 0xA2, 0xA3, 0xA4, 0xA5];
+
 /// Proses key-down biasa. Mengembalikan `true` bila keystroke harus dimakan
 /// (kata kunci baru saja selesai diketik).
 fn handle_key(vk: u16) -> bool {
@@ -117,8 +121,11 @@ fn handle_key(vk: u16) -> bool {
         return false;
     }
     let Some(c) = vk_to_char(vk) else {
-        // Tombol lain (panah, F-key, Enter, Tab, numpad...) mengacaukan buffer.
-        clear_buffer();
+        // Modifier (Shift/Ctrl/Alt/Win) ditekan/dilepas: jangan ganggu buffer.
+        // Tombol non-cetak lain (panah, Enter, Tab, F-key, ...) membatalkan buffer.
+        if !MODIFIER_VKS.contains(&vk) {
+            clear_buffer();
+        }
         return false;
     };
 
@@ -137,6 +144,7 @@ fn handle_key(vk: u16) -> bool {
     let Some((snippet, keyword_chars)) = found else {
         return false;
     };
+    tracing::info!("expander: kecocokan, hapus {} karakter lalu sisip", keyword_chars);
     if BUSY.swap(true, Ordering::AcqRel) {
         return false; // ekspansi sebelumnya masih berjalan; biarkan karakter lewat
     }
@@ -148,8 +156,9 @@ fn handle_key(vk: u16) -> bool {
         sys::wait_modifiers_released(MODIFIER_TIMEOUT);
         std::thread::sleep(Duration::from_millis(20));
         let r = sys::send_backspaces(keyword_chars).and_then(|()| actions::insert_template(&text));
-        if let Err(e) = r {
-            tracing::error!("ekspansi \"{}\" gagal: {e:#}", text);
+        match r {
+            Ok(()) => tracing::info!("ekspansi selesai ({} karakter teks)", text.chars().count()),
+            Err(e) => tracing::error!("ekspansi gagal: {e:#}"),
         }
         BUSY.store(false, Ordering::Release);
     });
