@@ -1,0 +1,34 @@
+//! Abdi core: bagian yang tidak bergantung pada Windows, sehingga mudah diuji.
+//!
+//! * [`text`]    – pemecah kata, snake/kebab/camel/Pascal, Title Case
+//! * [`step`]    – langkah transformasi clipboard (`Step`)
+//! * [`datefmt`] – format tanggal ala AutoHotkey → strftime
+//! * [`vars`]    – evaluator `#{variabel}` untuk teks yang disisipkan
+//! * [`keys`]    – parser string hotkey, mis. "Ctrl+Shift+U"
+//! * [`config`]  – model `hotkeys.toml`
+
+pub mod config;
+pub mod datefmt;
+pub mod keys;
+pub mod step;
+pub mod text;
+pub mod vars;
+
+pub use config::{Action, Hotkey, HotkeysFile};
+pub use step::Step;
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("konfigurasi tidak valid: {0}")]
+    Config(String),
+    #[error("hotkey tidak valid \"{0}\": {1}")]
+    Key(String, String),
+    #[error("regex tidak valid: {0}")]
+    Regex(#[from] regex::Error),
+    #[error("variabel tidak dikenal: #{{{0}}}")]
+    UnknownVariable(String),
+    #[error("sintaks variabel salah: {0}")]
+    BadVariable(String),
+}
+
+pub type Result<T> = std::result::Result<T, Error>;
