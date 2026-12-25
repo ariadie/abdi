@@ -22,9 +22,12 @@ Prasyarat: Rust (rustup) dengan toolchain `stable-x86_64-pc-windows-msvc` dan Vi
 
 ```powershell
 cargo test -p abdi-core          # tes logika inti
-cargo build --release            # menghasilkan target\release\abdi.exe
-.\target\release\abdi.exe
+cargo build --release            # menghasilkan D:\cargo-target\abdi\release\abdi.exe
+D:\cargo-target\abdi\release\abdi.exe
 ```
+
+Target build diarahkan ke luar folder mirror Google Drive lewat `.cargo/config.toml`
+(`target-dir = "D:/cargo-target/abdi"`); lihat [BUILDING.md](BUILDING.md).
 
 Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\hotkeys.toml` berisi 13 hotkey hasil
 terjemahan skrip AutoHotkey dan `%APPDATA%\abdi\snippets.toml` (text expander, kosong).

@@ -49,18 +49,38 @@ sentuhan OS dikumpulkan di `agent`.
 Semua perintah dijalankan dari root repositori.
 
 ```powershell
-# Build dev (debug) — hasil: target\debug\abdi.exe (~7 MB)
+# Build dev (debug) — hasil: D:\cargo-target\abdi\debug\abdi.exe (~7 MB)
 cargo build
 
-# Build rilis — hasil: target\release\abdi.exe (~2,3 MB)
+# Build rilis — hasil: D:\cargo-target\abdi\release\abdi.exe (~2,3 MB)
 cargo build --release
 ```
 
+### Target build di luar folder mirror Google Drive
+
+Folder repositori ini ikut disinkronkan Google Drive, sedangkan `target/` berukuran
+>1 GB dan berubah setiap kompilasi. Karena itu `.cargo/config.toml` di root proyek
+mengarahkan Cargo ke luar Drive:
+
+```toml
+[build]
+target-dir = "D:/cargo-target/abdi"
+```
+
+Semua `target\...` di dokumen ini berarti `D:\cargo-target\abdi\...` pada mesin ini.
+Cargo membaca `.cargo/config.toml` otomatis (berlaku juga untuk `cargo test`,
+`rust-analyzer`, dan VS Code), jadi tidak perlu variabel lingkungan. Alternatif
+sementara per-shell: `$env:CARGO_TARGET_DIR = "D:/cargo-target/abdi"`; untuk semua
+proyek: variabel pengguna `CARGO_TARGET_DIR`. Bila D: penuh, ubah path di
+`.cargo/config.toml` (mis. ke `C:/cargo-target/abdi`) — direktori tidak harus di D:.
+Ingat: path exe di autostart (lihat bagian *Menjalankan*) harus ikut diperbarui bila
+`target-dir` berubah.
+
 | Artefak | Ukuran | Catatan |
 |---|---|---|
-| `target\debug\abdi.exe` | ~7 MB | untuk pengembangan; lebih lambat |
-| `target\release\abdi.exe` | ~2,3 MB | dipakai untuk pemakaian harian & autostart |
-| `target\release\import-beeftext.exe` | ~300 KB | utilitas import `comboList.json` Beeftext → `snippets.toml` |
+| `D:\cargo-target\abdi\debug\abdi.exe` | ~7 MB | untuk pengembangan; lebih lambat |
+| `D:\cargo-target\abdi\release\abdi.exe` | ~2,3 MB | dipakai untuk pemakaian harian & autostart |
+| `D:\cargo-target\abdi\release\import-beeftext.exe` | ~300 KB | utilitas import `comboList.json` Beeftext → `snippets.toml` |
 
 Waktu build kasar di laptop kelas menengah: release bersih ±1 menit,
 inkremental ±20 detik.
@@ -91,7 +111,7 @@ perbarui juga asersi tes tersebut.
 ## Menjalankan
 
 ```powershell
-.\target\release\abdi.exe
+D:\cargo-target\abdi\release\abdi.exe
 ```
 
 Saat pertama dijalankan Abdi membuat:
@@ -116,14 +136,14 @@ bila membangun dari exe debug lalu beralih ke release, perbarui nilai tersebut
 via menu tray atau:
 
 ```powershell
-reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Abdi /t REG_SZ /d "D:\path\ke\target\release\abdi.exe" /f
+reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Abdi /t REG_SZ /d "D:\cargo-target\abdi\release\abdi.exe" /f
 ```
 
 ## Distribusi (portable)
 
 Abdi adalah satu file exe tanpa installer dan tanpa dependensi runtime tambahan:
 
-1. Salin `target\release\abdi.exe` ke mesin/lokasi tujuan.
+1. Salin `D:\cargo-target\abdi\release\abdi.exe` ke mesin/lokasi tujuan.
 2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (13 hotkey hasil
    terjemahan skrip AutoHotkey).
 3. Sesuaikan `hotkeys.toml` dan `snippets.toml` (import combo Beeftext bila ada:
