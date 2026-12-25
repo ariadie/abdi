@@ -77,13 +77,15 @@ cargo build --release
 ## Menguji
 
 ```powershell
-cargo test -p abdi-core   # tes logika inti (16 tes; cepat, tanpa UI)
+cargo test -p abdi-core   # tes logika inti (30 tes; cepat, tanpa UI)
 cargo test                # seluruh workspace
 ```
 
 Tes di `core` antara lain mengunci perilaku hasil terjemahan skrip
 AutoHotkey lama (`default_pipelines_do_what_the_ahk_script_did`,
-`dates_like_the_ahk_script`) — bila Anda mengubah pipeline bawaan,
+`dates_like_the_ahk_script`) dan migrasi Beeftext — `tests/migration.rs`
+memakai `comboList.json` asli sebagai fixture; ada juga 5 tes tombol
+panik Esc×5 (`panic.rs`). Bila Anda mengubah pipeline/snippet bawaan,
 perbarui juga asersi tes tersebut.
 
 ## Menjalankan
@@ -97,10 +99,15 @@ Saat pertama dijalankan Abdi membuat:
 | Artefak | Lokasi |
 |---|---|
 | Konfigurasi hotkey | `%APPDATA%\abdi\hotkeys.toml` |
+| Snippet text expander | `%APPDATA%\abdi\snippets.toml` |
 | Log harian (rolling) | `%LOCALAPPDATA%\abdi\logs\abdi.log.YYYY-MM-DD` |
 
+Verifikasi runtime lewat log: cari `Abdi <versi> mulai`,
+`expander: N snippet aktif (ekspansi on)`, dan `keyboard hook terpasang`.
+
 Abdi berjalan sebagai ikon tray. Klik kanan ikon untuk: jeda hotkey, muat
-ulang konfigurasi, edit `hotkeys.toml`, dan **Jalankan saat login** (menulis/
+ulang konfigurasi, ekspansi otomatis (snippet), edit `hotkeys.toml`, dan
+**Jalankan saat login** (menulis/
 menghapus nilai `Abdi` di `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
 dengan path exe yang sedang berjalan — tanpa hak admin).
 
