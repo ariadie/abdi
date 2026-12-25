@@ -17,6 +17,8 @@ mod app;
 #[cfg(windows)]
 mod expander;
 #[cfg(windows)]
+mod panic;
+#[cfg(windows)]
 mod sys;
 
 #[cfg(windows)]

@@ -6,6 +6,7 @@
 //! * [`vars`]    – evaluator `#{variabel}` untuk teks yang disisipkan
 //! * [`snippet`] – model snippet text expander (pengganti Beeftext) + matcher
 //! * [`beeftext`] – importer `comboList.json` Beeftext → snippet Abdi
+//! * [`panic`]   – logika tombol panik Esc×5
 //! * [`keys`]    – parser string hotkey, mis. "Ctrl+Shift+U"
 //! * [`config`]  – model `hotkeys.toml`
 
@@ -13,6 +14,7 @@ pub mod beeftext;
 pub mod config;
 pub mod datefmt;
 pub mod keys;
+pub mod panic;
 pub mod snippet;
 pub mod step;
 pub mod text;

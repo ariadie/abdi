@@ -3,8 +3,8 @@
 Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust. Menggantikan
 **AutoHotkey** (sejak v0.1) dan **Beeftext** (sejak v0.2); berikutnya **monitor file/folder dengan log terenkripsi**.
 
-Status: **0.2.0** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
-text expander (snippet), tray, autostart.
+Status: **0.2.1** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
+text expander (snippet), tombol panik Esc×5, tray, autostart.
 
 ## Isi workspace
 
@@ -83,6 +83,21 @@ text = "Assalamu'alaikum"
 * Batasan 0.2.0: snippet panjang (>120 karakter) ditempel lewat clipboard (isi clipboard
   sebelumnya dipulihkan); layout karakter OEM mengikuti AS; aplikasi yang berjalan sebagai
   Administrator menolak input suntikan; belum ada exclude per-aplikasi.
+
+## Tombol panik (Esc×5) — melepas komputer dari kondisi hang
+
+Tekan-lepas **Esc 5 kali** dengan jarak antar-tekan **kurang dari 1 detik** → muncul
+dialog konfirmasi → **Enter** menghentikan SEMUA aplikasi berjendela; **Esc** membatalkan.
+Dirancang untuk memaksa komputer keluar dari kondisi hang: `TerminateProcess` bekerja di
+level kernel, aplikasi yang Not Responding sekalipun tetap mati tanpa perlu perhatiannya.
+
+* Yang dihentikan: proses pemilik jendela yang benar-benar terlihat (bukan tool window,
+  bukan jendela UWP tersembunyi/cloaked, tanpa judul dilewati).
+* Yang dijaga: Abdi, shell `explorer.exe` (taskbar/desktop tetap hidup), dan seluruh
+  proses latar belakang tanpa jendela (service, driver tray, dsb.).
+* Selama dialog konfirmasi terbuka, Esc tambahan tidak menumpuk dialog baru.
+* Catatan: data yang belum disimpan di aplikasi yang dihentikan hilang; hasil eksekusi
+  tercatat di log (`tombol panik: N proses dihentikan`).
 
 ## Menulis hotkey sendiri
 

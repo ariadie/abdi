@@ -14,7 +14,8 @@ use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, MessageBoxW, MsgWaitForMultipleObjects, PeekMessageW, TranslateMessage,
-    MB_ICONINFORMATION, MB_OK, MSG, PM_REMOVE, QS_ALLINPUT, WM_QUIT,
+    IDOK, MB_DEFBUTTON1, MB_ICONINFORMATION, MB_ICONWARNING, MB_OK, MB_OKCANCEL, MSG, PM_REMOVE,
+    QS_ALLINPUT, WM_QUIT,
 };
 
 /// Penanda `dwExtraInfo` untuk input yang disuntikkan Abdi sendiri ("ADBI").
@@ -58,6 +59,20 @@ pub fn message_box(title: &str, text: &str) {
     let (t, c) = (wide(title), wide(text));
     unsafe {
         MessageBoxW(std::ptr::null_mut(), c.as_ptr(), t.as_ptr(), MB_OK | MB_ICONINFORMATION);
+    }
+}
+
+/// Dialog konfirmasi OK/Batal (ikon peringatan, OK = pilihan bawaan).
+/// Mengembalikan `true` bila OK ditekan (Enter); Esc/Batal mengembalikan `false`.
+pub fn message_box_confirm(title: &str, text: &str) -> bool {
+    let (t, c) = (wide(title), wide(text));
+    unsafe {
+        MessageBoxW(
+            std::ptr::null_mut(),
+            c.as_ptr(),
+            t.as_ptr(),
+            MB_OKCANCEL | MB_ICONWARNING | MB_DEFBUTTON1,
+        ) == IDOK
     }
 }
 

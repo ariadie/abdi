@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "abdi-agent"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "abdi-core",
  "anyhow",
@@ -22,7 +22,7 @@ dependencies = [
 
 [[package]]
 name = "abdi-core"
-version = "0.2.0"
+version = "0.2.1"
 dependencies = [
  "chrono",
  "regex",
