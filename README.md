@@ -1,0 +1,95 @@
+# Abdi
+
+Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust. Direncanakan menggantikan
+**AutoHotkey** dan **Beeftext**, lalu ditambah **monitor file/folder dengan log terenkripsi**.
+
+Status: **MVP-A**: hotkey global, transformasi clipboard, penyisipan teks bervariabel, tray, autostart.
+
+## Isi workspace
+
+```
+abdi/
+├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config
+└─ crates/agent/   # biner `abdi.exe`: tray, hotkey global, clipboard, SendInput (khusus Windows)
+```
+
+## Membangun dan menjalankan (di Windows 11)
+
+Panduan lengkap: **[BUILDING.md](BUILDING.md)** (prasyarat, build, tes, autostart, distribusi portable, troubleshooting).
+
+Prasyarat: Rust (rustup) dengan toolchain `stable-x86_64-pc-windows-msvc` dan Visual Studio Build Tools.
+
+```powershell
+cargo test -p abdi-core          # tes logika inti
+cargo build --release            # menghasilkan target\release\abdi.exe
+.\target\release\abdi.exe
+```
+
+Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\hotkeys.toml` berisi 13 hotkey hasil
+terjemahan skrip AutoHotkey. Log ada di `%LOCALAPPDATA%\abdi\logs\`.
+
+**Penting:** tutup AutoHotkey (dan Beeftext bila nanti modul expander aktif) sebelum menjalankan Abdi.
+Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daftar hotkey yang gagal.
+
+## Menu tray
+
+| Menu | Fungsi |
+|---|---|
+| Jeda hotkey | melepas semua hotkey sementara (tombol kembali normal di semua aplikasi) |
+| Muat ulang konfigurasi | baca ulang `hotkeys.toml`; bila ada galat, konfigurasi lama tetap dipakai |
+| Edit hotkeys.toml | buka di Notepad |
+| Buka folder konfigurasi | buka `%APPDATA%\abdi` di Explorer |
+| Jalankan saat login | tulis/hapus `HKCU\...\Run` (tanpa hak admin) |
+| Tentang Abdi / Keluar | |
+
+## Hotkey bawaan
+
+| Hotkey | Fungsi |
+|---|---|
+| Ctrl+Shift+U / L | HURUF BESAR / huruf kecil (teks di clipboard, lalu ditempel) |
+| Ctrl+Shift+K | Title Case (kata kecil seperti "and", "of" tetap kecil; kata pertama selalu kapital) |
+| Ctrl+Shift+8 / 9 | spasi → `_` / `_` → spasi |
+| Ctrl+Shift+S | `snake_case` |
+| Ctrl+Shift+P | `spasi → underscore` |
+| Ctrl+Shift+7 | buang prefix path proyek (`D:\GDrive\@ProjectA\moo-mrpp\`) |
+| Ctrl+Shift+D / E / A | `2026-10-29` / `20261029` / `2026-10-29 14:30` |
+| Ctrl+Shift+C | `Code 2026-10-29` |
+| Ctrl+Shift+0 | Tentang Abdi |
+
+Cara pakai transformasi: salin teks (Ctrl+C), tekan hotkey, hasilnya ditempel di kursor.
+Hasil transformasi juga tertinggal di clipboard (sama seperti skrip AutoHotkey lama).
+
+## Menulis hotkey sendiri
+
+```toml
+[[hotkey]]
+keys = "Ctrl+Alt+J"
+action = { type = "clipboard_transform", paste = true, pipeline = [
+  { step = "trim" },
+  { step = "regex", pattern = '\s+', to = " " },
+  { step = "pascal" },
+] }
+
+[[hotkey]]
+keys = "Ctrl+Alt+T"
+action = { type = "insert", text = "Catatan #{date:dd MMMM yyyy}: " }
+```
+
+* Langkah pipeline: `upper lower title replace regex remove trim snake kebab camel pascal`.
+* Variabel: `#{date:fmt}`, `#{time:fmt}`, `#{dateTime:fmt}`, `#{clipboard}`, `#{envVar:NAMA}`; tulis `##{` untuk literal `#{`.
+* Token tanggal (sama dengan AutoHotkey): `yyyy yy MMMM MMM MM M dddd ddd dd d HH H hh h mm m ss s tt`; literal diapit `'...'`.
+* Hotkey wajib memakai minimal Ctrl, Alt, atau Win.
+
+## Batasan yang perlu diketahui
+
+* Aplikasi yang berjalan sebagai **Administrator** tidak menerima input yang disuntikkan agen biasa (UIPI). Abdi mencatatnya di log.
+* Nama bulan/hari (`MMMM`, `dddd`) saat ini berbahasa Inggris; lokal Indonesia menyusul.
+* Hotkey global menimpa pintasan aplikasi untuk kombinasi yang sama (Ctrl+Shift+C/D/A dll. dipakai browser dan editor). Gunakan menu "Jeda hotkey" atau ubah kombinasinya.
+* Bagian `agent` belum diuji di mesin Windows sungguhan; kode sudah lolos pemeriksaan tipe terhadap API Win32 dan crate tray/hotkey, dan `core` memiliki 16 tes otomatis.
+
+## Peta jalan
+
+1. ✅ MVP-A: hotkey, transformasi clipboard, variabel, tray, autostart
+2. Text expander (hook keyboard, matcher, importer Beeftext) → matikan Beeftext
+3. Modul `fsmon`: `notify` + log terenkripsi (X25519 + XChaCha20-Poly1305, kunci dibuka dengan password) + viewer
+4. Picker, per-app exclude, UI editor, mode admin opsional (USN Journal, ETW)
