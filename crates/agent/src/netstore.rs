@@ -25,6 +25,7 @@ exclude = "(?i)vpn|tailscale|zerotier|wintun|wireguard|tap|tun|hyper-v|vmware|vi
 
 [widget]
 show = true
+download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
 opacity = 0.92            # 0.2..1.0
 font_size = 9             # pt, mengikuti skala DPI Windows
 sparkline = true          # grafik mini 60 detik terakhir
@@ -34,6 +35,9 @@ upload_color = "#10B981"
 
 fn yes() -> bool {
     true
+}
+fn no() -> bool {
+    false
 }
 fn def_interval() -> u32 {
     1000
@@ -80,6 +84,9 @@ impl Adapters {
 pub struct WidgetCfg {
     #[serde(default = "yes")]
     pub show: bool,
+    /// `false` (bawaan) = baris unggah di atas, unduh di bawah (seperti NetSpeedMeter).
+    #[serde(default = "no")]
+    pub download_first: bool,
     #[serde(default = "def_opacity")]
     pub opacity: f64,
     #[serde(default = "def_font_size")]
@@ -96,6 +103,7 @@ impl Default for WidgetCfg {
     fn default() -> Self {
         Self {
             show: true,
+            download_first: false,
             opacity: def_opacity(),
             font_size: def_font_size(),
             sparkline: true,
@@ -268,6 +276,11 @@ mod tests {
         assert_eq!(cfg.unit, SpeedUnit::Bits);
         assert_eq!(cfg.adapters.only_names(), None);
         assert!(cfg.widget.show && cfg.widget.sparkline);
+        assert!(!cfg.widget.download_first, "bawaan: unggah di atas");
+
+        let swapped = NetmonConfig::parse("[widget]\ndownload_first = true\n").unwrap();
+        assert!(swapped.widget.download_first);
+        assert_eq!(swapped.widget.font_size, 9);
 
         let bytes = NetmonConfig::parse(
             "unit = \"bytes\"\ninterval_ms = 100\nretention_days = 9999\n[widget]\nopacity = 5.0\n",

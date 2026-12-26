@@ -154,6 +154,7 @@ exclude = "(?i)vpn|tailscale|zerotier|wintun|wireguard|tap|tun|hyper-v|vmware|vi
 
 [widget]
 show = true
+download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
 opacity = 0.92
 font_size = 9             # pt, mengikuti skala DPI Windows
 sparkline = true          # grafik mini 60 detik terakhir
@@ -178,12 +179,14 @@ taskbar), 176×52 px × skala DPI, latar `#1A1D29`, opacity dari konfigurasi:
 
 ```
 ┌──────────────────────────────────────┐
-│  ↓ 3,15 Mbps          ╱╲             │
 │  ↑ 942 Kbps       ╲__╱  ╲___         │  ← teks kiri, sparkline 60 dtk kanan
+│  ↓ 3,15 Mbps          ╱╲             │     (bawaan unggah di atas; download_first)
 └──────────────────────────────────────┘
 ```
 
-- Teks unduh baris 1 (biru), unggah baris 2 (hijau). Satuan mengikuti `unit` (bawaan **bits**:
+- Urutan baris: unggah di atas, unduh di bawah (bawaan, `[widget] download_first = false`);
+  `download_first = true` membalik. Warna mengikuti data, bukan posisi: unduh biru, unggah
+  hijau. Satuan mengikuti `unit` (bawaan **bits**:
   `bps → Kbps → Mbps → Gbps`, basis 1000, mis. `3,15 Mbps`, `942 Kbps`; `bytes`:
   `B/s → KB/s → MB/s → GB/s`, basis 1024, mis. `1,24 MB/s`). Tiga angka penting, desimal koma.
 - Seluruh area `HTCAPTION` → bisa diseret; posisi disimpan di `state.toml` saat

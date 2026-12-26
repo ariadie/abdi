@@ -101,7 +101,9 @@ Kecepatan unduh/unggah saat ini, riwayat tersimpan per menit, dan grafik trend u
 waktu tertentu.
 
 * **Widget** kecil selalu-di-atas (kanan atas, bisa diseret; posisi diingat):
-  `↓ 3,15 Mbps` biru, `↑ 942 Kbps` hijau + sparkline 60 detik terakhir. Klik ganda → buka
+  baris atas `↑ 942 Kbps` hijau lalu baris bawah `↓ 3,15 Mbps` biru (bawaan
+  `download_first = false`, seperti NetSpeedMeter; set `true` untuk unduh di atas) +
+  sparkline 60 detik terakhir. Klik ganda → buka
   grafik; klik kanan → Grafik / Sembunyikan widget. Satuan bawaan **bit/s** desimal
   (`Kbps`/`Mbps`, seperti NetSpeedMeter); `unit = "bytes"` mengganti ke `KB/s`/`MB/s`.
 * **Tooltip tray** menampilkan kecepatan saat ini (diperbarui tiap 2 detik).
@@ -127,6 +129,7 @@ exclude = "(?i)vpn|tailscale|zerotier|wintun|wireguard|tap|tun|hyper-v|vmware|vi
 
 [widget]
 show = true
+download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
 opacity = 0.92
 font_size = 9
 sparkline = true
