@@ -15,12 +15,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use windows_sys::Win32::Foundation::{GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows_sys::Win32::Graphics::Gdi::{
-    BeginPaint, EndPaint, InvalidateRect, UpdateWindow, FW_NORMAL, PAINTSTRUCT,
+    BeginPaint, EndPaint, GetDC, InvalidateRect, ReleaseDC, UpdateWindow, FW_NORMAL, PAINTSTRUCT,
 };
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyMenu, GetCursorPos,
-    GetClientRect, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, LoadCursorW, RegisterClassExW, SendMessageW,
+    GetClientRect, GetSystemMetrics, GetWindowLongPtrW, GetWindowRect, LoadCursorW, RegisterClassExW,
+    SendMessageW,
     SetForegroundWindow, SetLayeredWindowAttributes, SetWindowLongPtrW, SetWindowPos, SetTimer,
     ShowWindow, TrackPopupMenuEx, CREATESTRUCTW, CS_DBLCLKS, GWLP_USERDATA, HTCAPTION, IDC_ARROW,
     LWA_ALPHA, MF_STRING, SM_CXSCREEN, SWP_NOZORDER, SW_HIDE, SW_SHOWNOACTIVATE, TPM_NONOTIFY,
@@ -86,6 +87,34 @@ fn ensure_class() {
     }
 }
 
+/// Ukuran widget sesuai isi: kotak penuh (dengan sparkline) atau hanya angka.
+fn desired_size(hwnd: HWND, cfg: &NetmonConfig) -> (i32, i32) {
+    let s = gdi::scale_of(hwnd);
+    let h = gdi::px(BASE_H, s);
+    if cfg.widget.sparkline {
+        (gdi::px(BASE_W, s), h)
+    } else {
+        (plain_width(cfg, s), h)
+    }
+}
+
+/// Lebar minimum yang pas untuk dua baris angka (tanpa sparkline).
+fn plain_width(cfg: &NetmonConfig, s: f32) -> i32 {
+    let font_px = (cfg.widget.font_size as f32 * 96.0 / 72.0 * s).round() as i32;
+    let font = UiFont::new(font_px, FW_NORMAL);
+    let fallback = gdi::px(118.0, s);
+    unsafe {
+        let dc = GetDC(std::ptr::null_mut());
+        if dc.is_null() {
+            return fallback;
+        }
+        let w = gdi::text_width(dc, font.0, "↑ 888,8 Mbps")
+            .max(gdi::text_width(dc, font.0, "↓ 888,8 Mbps"));
+        ReleaseDC(std::ptr::null_mut(), dc);
+        w + gdi::px(20.0, s)
+    }
+}
+
 /// Buat jendela widget (belum ditampilkan). `state` menyimpan posisi terakhir.
 pub fn create(shared: Arc<NetShared>, cfg: &NetmonConfig, state: &NetState) -> anyhow::Result<HWND> {
     ensure_class();
@@ -113,8 +142,7 @@ pub fn create(shared: Arc<NetShared>, cfg: &NetmonConfig, state: &NetState) -> a
     }
 
     let s = gdi::scale_of(hwnd);
-    let w = gdi::px(BASE_W, s);
-    let h = gdi::px(BASE_H, s);
+    let (w, h) = desired_size(hwnd, cfg);
     let (mut x, mut y) = match (state.widget_x, state.widget_y) {
         (Some(x), Some(y)) => (x, y),
         _ => {
@@ -145,13 +173,19 @@ pub fn hide_window(hwnd: HWND) {
     }
 }
 
-/// Terapkan konfigurasi baru (warna/font/opacity) ke widget yang sudah ada.
+/// Terapkan konfigurasi baru (warna/font/opacity/ukuran) ke widget yang sudah ada.
 pub fn update_config(hwnd: HWND, cfg: &NetmonConfig) {
     if let Some(st) = state_of(hwnd) {
         st.cfg = cfg.clone();
         unsafe {
             let alpha = (cfg.widget.opacity.clamp(0.2, 1.0) * 255.0).round() as u8;
             SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
+            // Lebar mengikuti ada/tidaknya sparkline; posisi dipertahankan.
+            let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+            if GetWindowRect(hwnd, &mut rc) != 0 {
+                let (w, h) = desired_size(hwnd, cfg);
+                SetWindowPos(hwnd, std::ptr::null_mut(), rc.left, rc.top, w, h, SWP_NOZORDER);
+            }
             InvalidateRect(hwnd, std::ptr::null(), 0);
         }
     }
