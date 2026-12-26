@@ -102,8 +102,9 @@ waktu tertentu.
 
 * **Widget** kecil selalu-di-atas (kanan atas, bisa diseret; posisi diingat):
   baris atas `↑ 942 Kbps` hijau lalu baris bawah `↓ 3,15 Mbps` biru (bawaan
-  `download_first = false`, seperti NetSpeedMeter; set `true` untuk unduh di atas) +
-  sparkline 60 detik terakhir. Klik ganda → buka
+  `download_first = false`, seperti NetSpeedMeter; set `true` untuk unduh di atas).
+  Bawaan v0.3.2 **hanya angka** (tanpa grafik mini); `[widget] sparkline = true`
+  menampilkan lagi sparkline 60 detik dan melebarkan kotak. Klik ganda → buka
   grafik; klik kanan → Grafik / Sembunyikan widget. Satuan bawaan **bit/s** desimal
   (`Kbps`/`Mbps`, seperti NetSpeedMeter); `unit = "bytes"` mengganti ke `KB/s`/`MB/s`.
 * **Tooltip tray** menampilkan kecepatan saat ini (diperbarui tiap 2 detik).
@@ -132,7 +133,7 @@ show = true
 download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
 opacity = 0.92
 font_size = 9
-sparkline = true
+sparkline = false         # false = hanya angka (bawaan); true = angka + grafik mini
 download_color = "#3B82F6"
 upload_color = "#10B981"
 ```

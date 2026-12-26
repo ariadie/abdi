@@ -28,7 +28,7 @@ show = true
 download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
 opacity = 0.92            # 0.2..1.0
 font_size = 9             # pt, mengikuti skala DPI Windows
-sparkline = true          # grafik mini 60 detik terakhir
+sparkline = false         # false = hanya angka (bawaan); true = angka + grafik mini 60 dtk
 download_color = "#3B82F6"
 upload_color = "#10B981"
 "##;
@@ -91,7 +91,8 @@ pub struct WidgetCfg {
     pub opacity: f64,
     #[serde(default = "def_font_size")]
     pub font_size: u32,
-    #[serde(default = "yes")]
+    /// `false` (bawaan) = hanya angka; `true` = angka + sparkline 60 detik.
+    #[serde(default = "no")]
     pub sparkline: bool,
     #[serde(default = "def_down_color")]
     pub download_color: String,
@@ -106,7 +107,7 @@ impl Default for WidgetCfg {
             download_first: false,
             opacity: def_opacity(),
             font_size: def_font_size(),
-            sparkline: true,
+            sparkline: false,
             download_color: def_down_color(),
             upload_color: def_up_color(),
         }
@@ -275,12 +276,17 @@ mod tests {
         assert_eq!(cfg.retention_days, 90);
         assert_eq!(cfg.unit, SpeedUnit::Bits);
         assert_eq!(cfg.adapters.only_names(), None);
-        assert!(cfg.widget.show && cfg.widget.sparkline);
+        assert!(cfg.widget.show);
+        assert!(!cfg.widget.sparkline, "bawaan v0.3.2: hanya angka");
         assert!(!cfg.widget.download_first, "bawaan: unggah di atas");
 
         let swapped = NetmonConfig::parse("[widget]\ndownload_first = true\n").unwrap();
         assert!(swapped.widget.download_first);
         assert_eq!(swapped.widget.font_size, 9);
+
+        let plain = NetmonConfig::parse("[widget]\nsparkline = true\n").unwrap();
+        assert!(plain.widget.sparkline, "sparkline bisa dinyalakan lewat setelan");
+        assert_eq!(plain.widget.opacity, 0.92);
 
         let bytes = NetmonConfig::parse(
             "unit = \"bytes\"\ninterval_ms = 100\nretention_days = 9999\n[widget]\nopacity = 5.0\n",

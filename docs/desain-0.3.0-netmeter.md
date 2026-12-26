@@ -157,7 +157,7 @@ show = true
 download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
 opacity = 0.92
 font_size = 9             # pt, mengikuti skala DPI Windows
-sparkline = true          # grafik mini 60 detik terakhir
+sparkline = false         # false = hanya angka (bawaan); true = angka + grafik mini 60 dtk
 download_color = "#3B82F6"
 upload_color = "#10B981"
 ```
@@ -192,6 +192,11 @@ taskbar), 176×52 px × skala DPI, latar `#1A1D29`, opacity dari konfigurasi:
 - Seluruh area `HTCAPTION` → bisa diseret; posisi disimpan di `state.toml` saat
   `WM_EXITSIZEMOVE`. Klik ganda → buka jendela grafik. Klik kanan → menu kecil
   (Grafik kecepatan…, Sembunyikan widget).
+- **Mode angka saja** (bawaan sejak v0.3.2; `[widget] sparkline = false`): sparkline tidak
+  digambar dan lebar jendela dihitung dari lebar teks terpanjang (`↑ 888,8 Mbps`) + padding,
+  jadi kotak menyempit (lihat `widget::desired_size`); tinggi tetap. `sparkline = true`
+  menampilkan sparkline dan melebarkan kotak lagi. "Muat ulang konfigurasi" menerapkan
+  perubahan lebar tanpa restart (`widget::update_config`).
 - `WM_TIMER` 1000 ms di thread utama: baca `Latest`, `InvalidateRect`; digambar dengan
   double-buffer (memory DC + `BitBlt`) agar tidak berkedip.
 - `WM_DISPLAYCHANGE`/DPI berubah: lebar/tinggi & font dihitung ulang (`GetDpiForWindow`).
