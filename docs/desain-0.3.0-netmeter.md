@@ -1,13 +1,15 @@
 # Desain Abdi 0.3.0 — Pengganti dasar Net Speed Meter
 
-Status: **draf desain** (belum diimplementasikan) · Target rilis: **0.3.0**
+Status: **diimplementasikan di 0.3.0** · Rilis: **0.3.0**
 
 ## 1. Tujuan
 
 Abdi 0.3.0 mengambil alih tiga fungsi dasar **NetSpeedMeter Plus** (ZeroByte, Microsoft Store —
 terpasang di mesin ini sebagai `4789ZeroByte.NetSpeedMeter_6.0.2.0`, trial/pra-bayar):
 
-1. **Menampilkan kecepatan saat ini** — unduh (download) dan unggah (upload) dalam B/s, diperbarui tiap detik.
+1. **Menampilkan kecepatan saat ini** — unduh (download) dan unggah (upload) diperbarui tiap
+   detik, dalam **bit/s** bawaan (desimal: Kbps/Mbps/Gbps, seperti NetSpeedMeter) atau byte/s
+   opsional (`unit = "bytes"` → KB/s/MB/s, basis 1024). Nilai internal selalu byte.
 2. **Menyimpan data kecepatan** secara otomatis, hemat ruang, tahan crash, dengan retensi.
 3. **Menampilkan grafik trend** unduh/unggah untuk rentang waktu yang diminta
    (1 jam / 6 jam / 24 jam / 7 hari / 30 hari / tanggal kustom).
@@ -91,7 +93,7 @@ melaporkan bit berbeda.
 - Tick pertama setelah start selalu 0 (hanya baseline).
 - Thread berhenti lewat `AtomicBool`; saat `Keluar` ia di-join dan menit berjalan di-flush.
 
-Nilai "saat ini" (unduh/unggah B/s) disimpan di `Latest` (dua `AtomicU64`) plus **ring buffer
+Nilai "saat ini" (unduh/unggah dalam B/s; dikonversi saat ditampilkan sesuai `unit`) disimpan di `Latest` (dua `AtomicU64`) plus **ring buffer
 60 detik terakhir** (`Mutex<Ring>`), dibaca oleh widget dan tooltip tray di thread utama.
 
 ## 4. Penyimpanan riwayat
@@ -143,9 +145,10 @@ Dibuat otomatis saat pertama jalan (seperti `hotkeys.toml`/`snippets.toml`):
 
 ```toml
 # Abdi - monitor kecepatan jaringan
-enabled = true            # rekam riwayat + tampilkan widget
+enabled = true            # rekam riwayat kecepatan (widget & tooltip tetap hidup)
 interval_ms = 1000        # 500..5000
 retention_days = 90
+unit = "bits"             # "bits" (Mbps/Kbps, seperti NetSpeedMeter) | "bytes" (MB/s, KB/s)
 adapters = "auto"         # "auto" | daftar alias: ["Wi-Fi"]
 exclude = "(?i)vpn|tailscale|zerotier|wintun|wireguard|tap|tun|hyper-v|vmware|virtualbox|loopback"
 
@@ -175,25 +178,28 @@ taskbar), 176×52 px × skala DPI, latar `#1A1D29`, opacity dari konfigurasi:
 
 ```
 ┌──────────────────────────────────────┐
-│  ↓ 1,24 MB/s          ╱╲             │
-│  ↑ 45,2 KB/s      ╲__╱  ╲___         │  ← teks kiri, sparkline 60 dtk kanan
+│  ↓ 3,15 Mbps          ╱╲             │
+│  ↑ 942 Kbps       ╲__╱  ╲___         │  ← teks kiri, sparkline 60 dtk kanan
 └──────────────────────────────────────┘
 ```
 
-- Teks unduh baris 1 (biru), unggah baris 2 (hijau), format adaptif B/s → KB/s → MB/s → GB/s
-  (basis 1024, satu angka desimal bila ≥ 10 unit, mis. `1,24 MB/s`, `45,2 KB/s`, `0 B/s`).
+- Teks unduh baris 1 (biru), unggah baris 2 (hijau). Satuan mengikuti `unit` (bawaan **bits**:
+  `bps → Kbps → Mbps → Gbps`, basis 1000, mis. `3,15 Mbps`, `942 Kbps`; `bytes`:
+  `B/s → KB/s → MB/s → GB/s`, basis 1024, mis. `1,24 MB/s`). Tiga angka penting, desimal koma.
 - Seluruh area `HTCAPTION` → bisa diseret; posisi disimpan di `state.toml` saat
   `WM_EXITSIZEMOVE`. Klik ganda → buka jendela grafik. Klik kanan → menu kecil
   (Grafik kecepatan…, Sembunyikan widget).
 - `WM_TIMER` 1000 ms di thread utama: baca `Latest`, `InvalidateRect`; digambar dengan
   double-buffer (memory DC + `BitBlt`) agar tidak berkedip.
 - `WM_DISPLAYCHANGE`/DPI berubah: lebar/tinggi & font dihitung ulang (`GetDpiForWindow`).
-- Bila `enabled = false` atau `[widget] show = false`: jendela tidak dibuat, kecepatan tetap
-  terlihat di tooltip tray.
+- Tampil/sembunyi: `widget_visible` di `state.toml` (diubah menu tray / klik kanan; nilai
+  awal dari `[widget] show`). `enabled` hanya mengatur perekaman riwayat; sampler tetap
+  berjalan agar widget & tooltip selalu menampilkan kecepatan terkini. `WM_TIMER` jindung
+  memuat ulang grafik tiap 30 detik.
 
 ### 6.2 Tooltip tray
 
-Diperbarui tiap 2 detik saat monitor aktif: `Abdi — ↓ 1,24 MB/s ↑ 45,2 KB/s` (dijeda: tetap
+Diperbarui tiap 2 detik saat monitor aktif: `Abdi — ↓ 3,15 Mbps ↑ 942 Kbps` (dijeda: tetap
 `Abdi - dijeda` seperti sekarang). Ini cadangan saat widget disembunyikan.
 
 ### 6.3 Menu tray (tambahan)
@@ -223,22 +229,22 @@ Jendela Win32 biasa (bisa di-resize, ukuran awal 920×540, minimum 640×400):
 ┌─ Abdi — Grafik kecepatan jaringan ──────────────────────────── _ □ ✕ ┐
 │ [1 jam] [6 jam] [24 jam] [7 hari] [30 hari] [Kustom…]                 │
 │ ┌──────────────────────────────────────────────────────────────────┐  │
-│ │ 10 MB/s ┤                 ╱╲                                     │  │
-│ │  1 MB/s ┤      ╱╲   ╱╲╱   ╲──╲     ╱╲                            │  │
-│ │   0 B/s ┼──╱──╱──╲─╱────────╲────╱──╲───────────  ← biru unduh   │  │
+│ │ 10 Mbps ┤                 ╱╲                                     │  │
+│ │  1 Mbps ┤      ╱╲   ╱╲╱   ╲──╲     ╱╲                            │  │
+│ │  0 bps  ┼──╱──╱──╲─╱────────╲────╱──╲───────────  ← biru unduh   │  │
 │ │         ┤╲╱╲╱╲╲╱╲╱╲╱╲╱╲╱╲╲╱╲╱╲╱╲╱╲╱╲╱╲╱╲╱╲╱╲  ← hijau unggah  │  │
 │ │         └┬────────┬────────┬────────┬────────┬───┘               │  │
 │ │          09:00    10:00    11:00    12:00    13:00                │  │
 │ └──────────────────────────────────────────────────────────────────┘  │
-│ ■ Unduh  ■ Unggah     Unduh: 4,2 GB · rata² 1,1 MB/s · puncak 11,2 MB/s│
-│                        Unggah: 210 MB · rata² 54 KB/s · puncak 2,1 MB/s│
+│ ■ Unduh  ■ Unggah     Unduh: 4,2 GB · rata² 9,2 Mbps · puncak 94 Mbps  │
+│                        Unggah: 210 MB · rata² 430 Kbps · puncak 17 Mbps│
 └────────────────────────────────────────────────────────────────────────┘
 ```
 
 - Dua deret garis pada **sumbu Y bersama** (agar perbandingan jujur), warna dari konfigurasi.
   Sumbu Y "bulat" (1-2-5 × 10ⁿ) otomatis; label adaptif `B/s … GB/s`. Sumbu X waktu lokal
   (jam bila ≤ 2 hari, tanggal bila lebih).
-- Deret diputus di gap > 2× lebar bucket; area tanpa data tidak digambar.
+- Deret diputus pada bucket yang hilang (jarak titik berurutan > lebar bucket); area gap diarsir.
 - Catatan di bawah sumbu bila ada gap: `Data kosong 12:10–14:35 (PC mati/sleep)`.
 - Klik chip rentang → muat ulang data dari file harian yang diperlukan saja, agregasi di
   `core`, gambar ulang. Chip aktif disorot. Rentang **Kustom…** membuka dialog kecil (dua kotak
@@ -300,7 +306,10 @@ Berkas baru/berubah:
 ### 7.1 API inti (`abdi_core::netmon`)
 
 ```rust
-pub fn fmt_speed(bytes_per_sec: u64) -> String;                 // "1,24 MB/s"
+pub enum SpeedUnit { Bits, Bytes }                               // bawaan Bits
+pub fn fmt_speed(bytes_per_sec: u64) -> String;                 // "1,24 MB/s" (basis 1024)
+pub fn fmt_bits(bytes_per_sec: u64) -> String;                  // "3,15 Mbps" (basis 1000)
+pub fn fmt_speed_unit(bytes_per_sec: u64, unit: SpeedUnit) -> String;
 pub fn fmt_bytes(total: u64) -> String;                          // "4,2 GB"
 pub fn fmt_span(secs: u64) -> String;                            // "2 jam 35 menit"
 
@@ -332,9 +341,10 @@ pub fn nice_axis_max(max_bps: u64) -> u64;                       // 1-2-5 × 10^
 3. Widget/tooltip membaca `Latest`/ring buffer (tanpa I/O disk).
 4. Pengguna memilih "Grafik…" atau chip rentang → `netstore::load_range(from, to)` membaca hanya
    file hari yang beririsan → `core::aggregate` → `chart` menggambar dari `Vec<Point>`.
-5. "Rekam kecepatan jaringan" di menu tray: menyalakan/mematikan sampler & penulisan; nilai
-   `enabled` di `netmon.toml` ditulis ulang (hanya kunci `enabled` yang diubah — baris lain
-   dipertahankan; bila gagal, perubahan tetap berlaku untuk sesi ini).
+5. "Rekam kecepatan jaringan" di menu tray: menyalakan/mematikan **perekaman** (`enabled`);
+   sampler tetap jalan untuk widget/tooltip. Nilai `enabled` di `netmon.toml` ditulis ulang
+   (hanya kunci itu yang diubah — baris lain dipertahankan; bila gagal, perubahan tetap
+   berlaku untuk sesi ini). Saklar widget disimpan di `state.toml`.
 
 ## 8. Penanganan kasus tepi
 
@@ -374,7 +384,7 @@ pub fn nice_axis_max(max_bps: u64) -> u64;                       // 1-2-5 × 10^
 ## 11. Rencana verifikasi
 
 **Otomatis (`cargo test -p abdi-core`)** — bagian murni:
-- `fmt_speed` di batas 1023→1024 B/s, 1 MB/s, 1 GB/s; `fmt_bytes`; `nice_axis_max`.
+- `fmt_speed`/`fmt_bits`/`fmt_speed_unit` di batas satuan (1023→1024 B/s; 999→1000 bps); `fmt_bytes`; `nice_axis_max`.
 - CSV bolak-balik (encode → parse identik), header beda versi/interval, baris terpotong,
   baris duplikat menit, urutan menit tidak rapi.
 - `pick_bucket` di setiap batas; `aggregate` dengan menit hilang (rata-rata memakai waktu

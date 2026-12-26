@@ -15,11 +15,21 @@ mod actions;
 #[cfg(windows)]
 mod app;
 #[cfg(windows)]
+mod chart;
+#[cfg(windows)]
 mod expander;
+#[cfg(windows)]
+mod gdi;
+#[cfg(windows)]
+mod net;
+#[cfg(windows)]
+mod netstore;
 #[cfg(windows)]
 mod panic;
 #[cfg(windows)]
 mod sys;
+#[cfg(windows)]
+mod widget;
 
 #[cfg(windows)]
 fn main() {

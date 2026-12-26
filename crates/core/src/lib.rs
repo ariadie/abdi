@@ -9,11 +9,13 @@
 //! * [`panic`]   – logika tombol panik Esc×5
 //! * [`keys`]    – parser string hotkey, mis. "Ctrl+Shift+U"
 //! * [`config`]  – model `hotkeys.toml`
+//! * [`netmon`]  – monitor kecepatan jaringan: format, CSV harian, agregasi trend
 
 pub mod beeftext;
 pub mod config;
 pub mod datefmt;
 pub mod keys;
+pub mod netmon;
 pub mod panic;
 pub mod snippet;
 pub mod step;
