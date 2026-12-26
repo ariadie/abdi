@@ -269,8 +269,19 @@ unsafe fn paint(hwnd: HWND) {
         let row_h = gdi::px(font_px as f32 * 1.35, 1.0);
         let pad_x = gdi::px(8.0, s);
         let y1 = ((h - row_h * 2) / 2).max(gdi::px(3.0, s));
-        gdi::text(dc, font.0, down_col, pad_x, y1, &format!("↓ {}", fmt_speed_unit(down, st.cfg.unit)));
-        gdi::text(dc, font.0, up_col, pad_x, y1 + row_h, &format!("↑ {}", fmt_speed_unit(up, st.cfg.unit)));
+        let (first, second) = if st.cfg.widget.download_first {
+            (
+                (down_col, format!("↓ {}", fmt_speed_unit(down, st.cfg.unit))),
+                (up_col, format!("↑ {}", fmt_speed_unit(up, st.cfg.unit))),
+            )
+        } else {
+            (
+                (up_col, format!("↑ {}", fmt_speed_unit(up, st.cfg.unit))),
+                (down_col, format!("↓ {}", fmt_speed_unit(down, st.cfg.unit))),
+            )
+        };
+        gdi::text(dc, font.0, first.0, pad_x, y1, &first.1);
+        gdi::text(dc, font.0, second.0, pad_x, y1 + row_h, &second.1);
 
         if st.cfg.widget.sparkline {
             let hist = st.shared.history();
