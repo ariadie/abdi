@@ -97,15 +97,18 @@ cargo build --release
 ## Menguji
 
 ```powershell
-cargo test -p abdi-core   # tes logika inti (30 tes; cepat, tanpa UI)
-cargo test                # seluruh workspace
+cargo test -p abdi-core   # tes logika inti (40 tes; cepat, tanpa UI)
+cargo test                # seluruh workspace (+3 tes netstore di agent)
 ```
 
 Tes di `core` antara lain mengunci perilaku hasil terjemahan skrip
 AutoHotkey lama (`default_pipelines_do_what_the_ahk_script_did`,
 `dates_like_the_ahk_script`) dan migrasi Beeftext — `tests/migration.rs`
 memakai `comboList.json` asli sebagai fixture; ada juga 5 tes tombol
-panik Esc×5 (`panic.rs`). Bila Anda mengubah pipeline/snippet bawaan,
+panik Esc×5 (`panic.rs`) dan 13 tes netmon (`netmon.rs`: format bit/byte per detik, CSV
+harian, bucket & agregasi, gap, sumbu, rentang, `patch_enabled`). Di
+`crates/agent/src/netstore.rs` ada 3 tes untuk `netmon.toml` (bawaan, validasi, `unit`
+bits/bytes) serta tulis/baca/prune CSV. Bila Anda mengubah pipeline/snippet bawaan,
 perbarui juga asersi tes tersebut.
 
 ## Menjalankan
@@ -120,10 +123,14 @@ Saat pertama dijalankan Abdi membuat:
 |---|---|
 | Konfigurasi hotkey | `%APPDATA%\abdi\hotkeys.toml` |
 | Snippet text expander | `%APPDATA%\abdi\snippets.toml` |
+| Konfigurasi monitor jaringan | `%APPDATA%\abdi\netmon.toml` |
+| Riwayat kecepatan (CSV harian) | `%LOCALAPPDATA%\abdi\netmon\YYYY-MM-DD.csv` |
+| Posisi/visibilitas widget | `%LOCALAPPDATA%\abdi\netmon\state.toml` |
 | Log harian (rolling) | `%LOCALAPPDATA%\abdi\logs\abdi.log.YYYY-MM-DD` |
 
 Verifikasi runtime lewat log: cari `Abdi <versi> mulai`,
-`expander: N snippet aktif (ekspansi on)`, dan `keyboard hook terpasang`.
+`expander: N snippet aktif (ekspansi on)`, `keyboard hook terpasang`, `netmon: sampler mulai`,
+dan `netmon: N adaptor dipantau`.
 
 Abdi berjalan sebagai ikon tray. Klik kanan ikon untuk: jeda hotkey, muat
 ulang konfigurasi, ekspansi otomatis (snippet), edit `hotkeys.toml`, dan

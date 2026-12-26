@@ -4,22 +4,29 @@
 //! menjalankan message loop (`sys::pump_messages`). Aksi dieksekusi di thread terpisah
 //! agar loop tidak tertahan.
 
-use crate::{actions, expander, logging, paths, sys};
+use crate::{actions, chart, expander, logging, net, netstore, paths, sys, widget};
+use abdi_core::netmon::{fmt_speed_unit, patch_enabled};
 use abdi_core::{keys, Action, HotkeysFile};
 use anyhow::{anyhow, Context as _};
 use global_hotkey::{
     hotkey::{Code, HotKey, Modifiers},
     GlobalHotKeyEvent, GlobalHotKeyManager, HotKeyState,
 };
+use netstore::{NetState, NetmonConfig};
 use std::{
     collections::HashMap,
     str::FromStr,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+    time::{Duration, Instant},
 };
 use tray_icon::{
     menu::{CheckMenuItem, Menu, MenuEvent, MenuItem, PredefinedMenuItem},
     Icon, TrayIcon, TrayIconBuilder,
 };
+use windows_sys::Win32::Foundation::HWND;
 
 const APP_NAME: &str = "Abdi";
 const MUTEX_NAME: &str = "Local\\Abdi.Agent.Singleton";
@@ -31,6 +38,12 @@ static BUSY: AtomicBool = AtomicBool::new(false);
 pub fn run() -> anyhow::Result<()> {
     let _log_guard = logging::init().ok(); // tanpa log pun agen tetap jalan
     tracing::info!("Abdi {} mulai", env!("CARGO_PKG_VERSION"));
+    // Jendela widget/grafik digambar sendiri (GDI): sadar DPI agar teks tidak buram.
+    unsafe {
+        windows_sys::Win32::UI::HiDpi::SetProcessDpiAwarenessContext(
+            windows_sys::Win32::UI::HiDpi::DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
+        );
+    }
 
     let Some(_single) = sys::SingleInstance::acquire(MUTEX_NAME) else {
         sys::message_box(APP_NAME, "Abdi sudah berjalan (lihat ikon di area tray).");
@@ -43,10 +56,36 @@ pub fn run() -> anyhow::Result<()> {
 
     load_snippets(); // ekspansi teks siap sebelum menu dibangun
 
+    // ---- monitor kecepatan jaringan -------------------------------------------
+    if paths::ensure_default_netmon_config().unwrap_or(false) {
+        tracing::info!("netmon.toml bawaan dibuat di {}", paths::config_dir().display());
+    }
+    let mut net_cfg = load_netmon_config();
+    let net_state = NetState::load(&paths::netmon_state_file());
+    let shared = Arc::new(net::NetShared::new(net_cfg.enabled));
+    let mut sampler = Some(start_sampler(&shared, &net_cfg));
+    let widget_hwnd: Option<HWND> = match widget::create(shared.clone(), &net_cfg, &net_state) {
+        Ok(h) => Some(h),
+        Err(e) => {
+            tracing::error!("widget: {e:#}");
+            None
+        }
+    };
+    let mut widget_visible = net_state.widget_visible.unwrap_or(net_cfg.widget.show);
+    if let Some(h) = widget_hwnd {
+        if widget_visible {
+            widget::show_window(h);
+        }
+    }
+
     // ---- tray ----------------------------------------------------------------
     let item_pause = CheckMenuItem::new("Jeda hotkey", true, false, None);
     let item_expander = CheckMenuItem::new("Ekspansi otomatis (snippet)", true, expander::is_enabled(), None);
     let item_reload = MenuItem::new("Muat ulang konfigurasi", true, None);
+    let item_record = CheckMenuItem::new("Rekam kecepatan jaringan", true, net_cfg.enabled, None);
+    let item_widget = CheckMenuItem::new("Widget kecepatan jaringan", true, widget_visible, None);
+    let item_graph = MenuItem::new("Grafik kecepatan jaringan…", true, None);
+    let item_netfolder = MenuItem::new("Buka folder riwayat kecepatan", true, None);
     let item_edit = MenuItem::new("Edit hotkeys.toml (Notepad)", true, None);
     let item_folder = MenuItem::new("Buka folder konfigurasi", true, None);
     let item_autostart =
@@ -58,11 +97,16 @@ pub fn run() -> anyhow::Result<()> {
     menu.append_items(&[
         &item_pause,
         &item_reload,
+        &item_expander,
+        &PredefinedMenuItem::separator(),
+        &item_record,
+        &item_widget,
+        &item_graph,
+        &item_netfolder,
         &PredefinedMenuItem::separator(),
         &item_edit,
         &item_folder,
         &item_autostart,
-        &item_expander,
         &PredefinedMenuItem::separator(),
         &item_about,
         &item_quit,
@@ -96,7 +140,33 @@ pub fn run() -> anyhow::Result<()> {
 
     // ---- loop ----------------------------------------------------------------
     let mut quit = false;
+    let mut last_tip = Instant::now() - Duration::from_secs(5);
     while !quit && sys::pump_messages(50) {
+        // Permintaan dari widget (klik ganda / klik kanan).
+        if widget::take_open_chart() {
+            chart::open(&net_cfg);
+        }
+        if widget::take_hide_request() {
+            if let Some(h) = widget_hwnd {
+                widget::hide_window(h);
+            }
+            widget_visible = false;
+            item_widget.set_checked(false);
+            save_widget_visible(false);
+        }
+
+        // Tooltip tray: kecepatan saat ini (diperbarui tiap 2 detik).
+        if last_tip.elapsed() >= Duration::from_secs(2) {
+            last_tip = Instant::now();
+            let tip = if hk.paused {
+                "Abdi - dijeda".to_string()
+            } else {
+                let (d, u) = shared.snapshot();
+                format!("Abdi — ↓ {} ↑ {}", fmt_speed_unit(d, net_cfg.unit), fmt_speed_unit(u, net_cfg.unit))
+            };
+            let _ = tray.set_tooltip(Some(&tip));
+        }
+
         while let Ok(ev) = MenuEvent::receiver().try_recv() {
             let id = ev.id();
             if id == item_quit.id() {
@@ -125,6 +195,60 @@ pub fn run() -> anyhow::Result<()> {
                     }
                 }
                 load_snippets();
+                // Muat ulang netmon.toml: rekam ulang sampler (flush menit berjalan) + widget.
+                match NetmonConfig::load(&paths::netmon_config_file()) {
+                    Ok(c) => {
+                        net_cfg = c;
+                        shared.recording.store(net_cfg.enabled, Ordering::Release);
+                        item_record.set_checked(net_cfg.enabled);
+                        shared.stop.store(true, Ordering::Release);
+                        if let Some(j) = sampler.take() {
+                            let _ = j.join();
+                        }
+                        shared.stop.store(false, Ordering::Release);
+                        sampler = Some(start_sampler(&shared, &net_cfg));
+                        if let Some(h) = widget_hwnd {
+                            widget::update_config(h, &net_cfg);
+                        }
+                        tracing::info!(
+                            "netmon: konfigurasi dimuat ulang (interval {} ms, retensi {} hari, rekam {})",
+                            net_cfg.interval_ms,
+                            net_cfg.retention_days,
+                            net_cfg.enabled
+                        );
+                    }
+                    Err(e) => {
+                        tracing::error!("netmon.toml: {e}");
+                        notify(
+                            "netmon.toml bermasalah",
+                            &format!("{e}\n\nPengaturan monitor jaringan sebelumnya tetap dipakai."),
+                        );
+                    }
+                }
+            } else if id == item_record.id() {
+                let want = !net_cfg.enabled;
+                net_cfg.enabled = want;
+                shared.recording.store(want, Ordering::Release);
+                item_record.set_checked(want);
+                persist_enabled(want);
+                tracing::info!("netmon: rekam riwayat {}", if want { "aktif" } else { "nonaktif" });
+            } else if id == item_widget.id() {
+                widget_visible = !widget_visible;
+                if let Some(h) = widget_hwnd {
+                    if widget_visible {
+                        widget::show_window(h);
+                    } else {
+                        widget::hide_window(h);
+                    }
+                }
+                item_widget.set_checked(widget_visible);
+                save_widget_visible(widget_visible);
+            } else if id == item_graph.id() {
+                chart::open(&net_cfg);
+            } else if id == item_netfolder.id() {
+                let dir = paths::netmon_dir();
+                let _ = std::fs::create_dir_all(&dir);
+                spawn_quietly("explorer.exe", &dir.to_string_lossy());
             } else if id == item_edit.id() {
                 spawn_quietly("notepad.exe", &paths::hotkeys_file().to_string_lossy());
             } else if id == item_folder.id() {
@@ -158,10 +282,67 @@ pub fn run() -> anyhow::Result<()> {
         }
     }
 
+    shared.stop.store(true, Ordering::Release);
+    if let Some(j) = sampler.take() {
+        let _ = j.join();
+    }
     hk.clear();
     expander::unhook();
     tracing::info!("Abdi berhenti");
     Ok(())
+}
+
+fn load_netmon_config() -> NetmonConfig {
+    match NetmonConfig::load(&paths::netmon_config_file()) {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!("netmon.toml: {e}");
+            notify(
+                "netmon.toml bermasalah",
+                &format!("{e}\n\nPengaturan bawaan dipakai untuk monitor jaringan."),
+            );
+            NetmonConfig::default()
+        }
+    }
+}
+
+fn start_sampler(shared: &Arc<net::NetShared>, cfg: &NetmonConfig) -> std::thread::JoinHandle<()> {
+    net::spawn(
+        shared.clone(),
+        net::SamplerCfg {
+            interval_ms: cfg.interval_ms,
+            retention_days: cfg.retention_days,
+            dir: paths::netmon_dir(),
+            filter: net::AdapterFilter::from_config(cfg),
+        },
+    )
+}
+
+/// Tulis `enabled` ke `netmon.toml` dengan hanya mengubah baris itu.
+fn persist_enabled(enabled: bool) {
+    let path = paths::netmon_config_file();
+    match std::fs::read_to_string(&path) {
+        Ok(src) => {
+            let new = patch_enabled(&src, enabled);
+            if let Err(e) = std::fs::write(&path, new) {
+                tracing::warn!("netmon: gagal menulis {}: {e}", path.display());
+            }
+        }
+        Err(e) => tracing::warn!("netmon: gagal membaca {}: {e}", path.display()),
+    }
+}
+
+/// Simpan visibilitas widget ke `state.toml`.
+fn save_widget_visible(visible: bool) {
+    let path = paths::netmon_state_file();
+    let mut st = NetState::load(&path);
+    if st.widget_visible == Some(visible) {
+        return;
+    }
+    st.widget_visible = Some(visible);
+    if let Err(e) = st.save(&path) {
+        tracing::warn!("netmon: gagal menyimpan state widget: {e}");
+    }
 }
 
 /// Baca `snippets.toml` dan terapkan ke expander. File yang hilang dibuat

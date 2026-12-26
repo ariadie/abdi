@@ -1,17 +1,19 @@
 # Abdi
 
 Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust. Menggantikan
-**AutoHotkey** (sejak v0.1) dan **Beeftext** (sejak v0.2); berikutnya **monitor file/folder dengan log terenkripsi**.
+**AutoHotkey** (sejak v0.1), **Beeftext** (sejak v0.2), dan **NetSpeedMeter** (sejak v0.3);
+berikutnya **monitor file/folder dengan log terenkripsi**.
 
-Status: **0.2.1** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
-text expander (snippet), tombol panik Esc×5, tray, autostart.
+Status: **0.3.0** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
+text expander (snippet), tombol panik Esc×5, monitor kecepatan jaringan (widget, riwayat,
+grafik trend), tray, autostart.
 
 ## Isi workspace
 
 ```
 abdi/
-├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext, tombol panik
-└─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook, tombol panik) + biner `import-beeftext.exe`
+├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext, tombol panik, netmon (format/CSV/agregasi)
+└─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook, tombol panik, sampler + widget + grafik jaringan) + biner `import-beeftext.exe`
 ```
 
 ## Membangun dan menjalankan (di Windows 11)
@@ -30,8 +32,9 @@ Target build diarahkan ke luar folder mirror Google Drive lewat `.cargo/config.t
 (`target-dir = "D:/cargo-target/abdi"`); lihat [BUILDING.md](BUILDING.md).
 
 Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\hotkeys.toml` berisi 13 hotkey hasil
-terjemahan skrip AutoHotkey dan `%APPDATA%\abdi\snippets.toml` (text expander, kosong).
-Log ada di `%LOCALAPPDATA%\abdi\logs\`.
+terjemahan skrip AutoHotkey, `%APPDATA%\abdi\snippets.toml` (text expander, kosong), dan
+`%APPDATA%\abdi\netmon.toml` (monitor kecepatan jaringan). Riwayat kecepatan ada di
+`%LOCALAPPDATA%\abdi\netmon\`, log di `%LOCALAPPDATA%\abdi\logs\`.
 
 **Penting:** tutup AutoHotkey dan Beeftext sebelum menjalankan Abdi.
 Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daftar hotkey yang gagal.
@@ -41,11 +44,15 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 | Menu | Fungsi |
 |---|---|
 | Jeda hotkey | melepas semua hotkey sementara (tombol kembali normal di semua aplikasi) |
-| Muat ulang konfigurasi | baca ulang `hotkeys.toml` **dan** `snippets.toml`; bila ada galat, konfigurasi lama tetap dipakai |
+| Muat ulang konfigurasi | baca ulang `hotkeys.toml`, `snippets.toml`, **dan** `netmon.toml` (sampler jaringan dijalankan ulang); bila ada galat, konfigurasi lama tetap dipakai |
 | Edit hotkeys.toml | buka di Notepad |
 | Buka folder konfigurasi | buka `%APPDATA%\abdi` di Explorer |
 | Jalankan saat login | tulis/hapus `HKCU\...\Run` (tanpa hak admin) |
 | Ekspansi otomatis (snippet) | nyalakan/matikan text expander tanpa keluar dari program |
+| Rekam kecepatan jaringan | nyalakan/matikan perekaman riwayat kecepatan (menulis `enabled` di `netmon.toml`) |
+| Widget kecepatan jaringan | tampilkan/sembunyikan widget kecepatan di layar |
+| Grafik kecepatan jaringan… | buka jendela grafik trend unduh/unggah (1 jam … 30 hari atau rentang tanggal kustom) |
+| Buka folder riwayat kecepatan | buka `%LOCALAPPDATA%\abdi\netmon` di Explorer |
 | Tentang Abdi / Keluar | |
 
 ## Hotkey bawaan
@@ -88,6 +95,50 @@ text = "Assalamu'alaikum"
   sebelumnya dipulihkan); layout karakter OEM mengikuti AS; aplikasi yang berjalan sebagai
   Administrator menolak input suntikan; belum ada exclude per-aplikasi.
 
+## Monitor kecepatan jaringan (pengganti dasar NetSpeedMeter)
+
+Kecepatan unduh/unggah saat ini, riwayat tersimpan per menit, dan grafik trend untuk rentang
+waktu tertentu.
+
+* **Widget** kecil selalu-di-atas (kanan atas, bisa diseret; posisi diingat):
+  `↓ 3,15 Mbps` biru, `↑ 942 Kbps` hijau + sparkline 60 detik terakhir. Klik ganda → buka
+  grafik; klik kanan → Grafik / Sembunyikan widget. Satuan bawaan **bit/s** desimal
+  (`Kbps`/`Mbps`, seperti NetSpeedMeter); `unit = "bytes"` mengganti ke `KB/s`/`MB/s`.
+* **Tooltip tray** menampilkan kecepatan saat ini (diperbarui tiap 2 detik).
+* **Sumber angka**: `GetIfTable2` tiap detik; hanya adaptor fisik aktif yang dihitung
+  (bit `HardwareInterface`), adaptor virtual/VPN (Tailscale, ZeroTier, OpenVPN, Wintun, TAP,
+  Hyper-V, VMware, VirtualBox) dibuang; bisa dipilih manual `adapters = ["Wi-Fi"]`.
+* **Riwayat**: CSV harian `%LOCALAPPDATA%\abdi\netmon\YYYY-MM-DD.csv`, satu baris per menit
+  (`minute,down_bytes,up_bytes,down_peak_bps,up_peak_bps,samples`), retensi 90 hari
+  (±55 KB/hari). Menit tanpa data (PC mati/sleep) menjadi gap di grafik, bukan nol.
+* **Grafik** (tray → **Grafik kecepatan jaringan…**): chip 1 jam / 6 jam / 24 jam / 7 hari /
+  30 hari / **Kustom…** (tanggal `YYYY-MM-DD`, dibatasi retensi). Dua garis (unduh biru, unggah
+  hijau) pada sumbu Y bersama, area gap diarsir, ringkasan total / rata-rata / puncak. Bucket
+  otomatis: 1 menit (≤2 jam), 5 menit, 15 menit, 1 jam, 1 hari.
+
+```toml
+# %APPDATA%\abdi\netmon.toml
+enabled = true            # rekam riwayat (menu tray: "Rekam kecepatan jaringan")
+interval_ms = 1000        # 500..5000
+retention_days = 90
+unit = "bits"             # "bits" (Mbps/Kbps) atau "bytes" (MB/s, KB/s)
+adapters = "auto"         # atau ["Wi-Fi"]
+exclude = "(?i)vpn|tailscale|zerotier|wintun|wireguard|tap|tun|hyper-v|vmware|virtualbox|loopback"
+
+[widget]
+show = true
+opacity = 0.92
+font_size = 9
+sparkline = true
+download_color = "#3B82F6"
+upload_color = "#10B981"
+```
+
+* Pengukuran hanya berjalan saat Abdi hidup — bila PC mati/sleep atau Abdi tidak di-autostart,
+  grafik menunjukkan gap. Traffic VPN terhitung pada adaptor fisik yang dipakainya (tidak dobel
+  hitung). Perubahan `adapters`/`interval_ms` berlaku setelah **Muat ulang konfigurasi**.
+* Detail rancangan: [docs/desain-0.3.0-netmeter.md](docs/desain-0.3.0-netmeter.md).
+
 ## Tombol panik (Esc×5) — melepas komputer dari kondisi hang
 
 Tekan-lepas **Esc 5 kali** dengan jarak antar-tekan **kurang dari 1 detik** → muncul
@@ -129,10 +180,12 @@ action = { type = "insert", text = "Catatan #{date:dd MMMM yyyy}: " }
 * Aplikasi yang berjalan sebagai **Administrator** tidak menerima input yang disuntikkan agen biasa (UIPI). Abdi mencatatnya di log.
 * Nama bulan/hari (`MMMM`, `dddd`) saat ini berbahasa Inggris; lokal Indonesia menyusul.
 * Hotkey global menimpa pintasan aplikasi untuk kombinasi yang sama (Ctrl+Shift+C/D/A dll. dipakai browser dan editor). Gunakan menu "Jeda hotkey" atau ubah kombinasinya.
+* Monitor kecepatan jaringan hanya merekam saat Abdi berjalan; `adapters = ["Nama"]` yang dipilih manual tidak lagi disaring regex `exclude`.
 
 ## Peta jalan
 
 1. ✅ MVP-A: hotkey, transformasi clipboard, variabel, tray, autostart
 2. ✅ Text expander (hook keyboard, matcher, importer Beeftext) → Beeftext dimatikan (v0.2.0)
-3. Modul `fsmon`: `notify` + log terenkripsi (X25519 + XChaCha20-Poly1305, kunci dibuka dengan password) + viewer
-4. Picker, per-app exclude, UI editor, mode admin opsional (USN Journal, ETW)
+3. ✅ Monitor kecepatan jaringan: widget, riwayat CSV per menit, grafik trend → NetSpeedMeter dimatikan (v0.3.0)
+4. Modul `fsmon`: `notify` + log terenkripsi (X25519 + XChaCha20-Poly1305, kunci dibuka dengan password) + viewer
+5. Picker, per-app exclude, UI editor, mode admin opsional (USN Journal, ETW)

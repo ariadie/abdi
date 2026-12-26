@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "abdi-agent"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "abdi-core",
  "anyhow",
@@ -12,6 +12,8 @@ dependencies = [
  "chrono",
  "dirs 5.0.1",
  "global-hotkey",
+ "regex",
+ "serde",
  "toml",
  "tracing",
  "tracing-appender",
@@ -22,7 +24,7 @@ dependencies = [
 
 [[package]]
 name = "abdi-core"
-version = "0.2.1"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "regex",
