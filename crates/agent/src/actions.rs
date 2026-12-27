@@ -4,6 +4,7 @@
 //! mencegah aksi menumpuk (mis. tombol ditahan sehingga hotkey berulang).
 
 use crate::sys;
+use abdi_core::lang::fill;
 use abdi_core::{step::run_pipeline, vars, Action};
 use anyhow::{anyhow, Context as _};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -71,12 +72,12 @@ pub fn execute(action: &Action) -> anyhow::Result<()> {
         }
         Action::About => {
             std::thread::spawn(|| {
+                let t = crate::lang::t();
                 sys::message_box(
-                    "Tentang Abdi",
-                    &format!(
-                        "Abdi {}\nAgen latar belakang: hotkey dan transformasi teks.\n\nKonfigurasi: {}",
-                        env!("CARGO_PKG_VERSION"),
-                        crate::paths::config_dir().display()
+                    t.about_title,
+                    &fill(
+                        t.about_body,
+                        &[env!("CARGO_PKG_VERSION"), &crate::paths::config_dir().display().to_string()],
                     ),
                 )
             });

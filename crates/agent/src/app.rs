@@ -4,9 +4,10 @@
 //! menjalankan message loop (`sys::pump_messages`). Aksi dieksekusi di thread terpisah
 //! agar loop tidak tertahan.
 
-use crate::{actions, chart, expander, logging, net, netstore, paths, picker, sys, widget};
+use crate::{actions, chart, expander, lang, logging, net, netstore, paths, picker, sys, widget};
+use abdi_core::lang::fill;
 use abdi_core::netmon::{fmt_speed_unit, patch_enabled};
-use abdi_core::{keys, Action, HotkeysFile, PickerEntry};
+use abdi_core::{keys, Action, AbdiConfig, HotkeysFile, PickerEntry};
 use anyhow::{anyhow, Context as _};
 use global_hotkey::{
     hotkey::{Code, HotKey, Modifiers},
@@ -44,7 +45,13 @@ pub fn run() -> anyhow::Result<()> {
         return Ok(());
     };
 
-    if paths::ensure_default_config().context("tidak bisa menyiapkan folder konfigurasi")? {
+    // ---- bahasa UI (abdi.toml) — sebelum semua teks dibangun -----------------
+    let abdi_cfg = load_abdi_config();
+    lang::init(abdi_cfg.lang);
+    if paths::ensure_default_abdi_config().unwrap_or(false) {
+        tracing::info!("abdi.toml bawaan dibuat di {}", paths::config_dir().display());
+    }
+    if paths::ensure_default_config(abdi_cfg.lang).context("tidak bisa menyiapkan folder konfigurasi")? {
         tracing::info!("hotkeys.toml bawaan dibuat di {}", paths::config_dir().display());
     }
 
@@ -73,20 +80,21 @@ pub fn run() -> anyhow::Result<()> {
     }
 
     // ---- tray ----------------------------------------------------------------
-    let item_pause = CheckMenuItem::new("Jeda hotkey", true, false, None);
-    let item_picker = MenuItem::new("Cari aksi…  (Ctrl+Alt+P)", true, None);
-    let item_expander = CheckMenuItem::new("Ekspansi otomatis (snippet)", true, expander::is_enabled(), None);
-    let item_reload = MenuItem::new("Muat ulang konfigurasi", true, None);
-    let item_record = CheckMenuItem::new("Rekam kecepatan jaringan", true, net_cfg.enabled, None);
-    let item_widget = CheckMenuItem::new("Widget kecepatan jaringan", true, widget_visible, None);
-    let item_graph = MenuItem::new("Grafik kecepatan jaringan…", true, None);
-    let item_netfolder = MenuItem::new("Buka folder riwayat kecepatan", true, None);
-    let item_edit = MenuItem::new("Edit hotkeys.toml (Notepad)", true, None);
-    let item_folder = MenuItem::new("Buka folder konfigurasi", true, None);
+    let t = lang::t();
+    let item_pause = CheckMenuItem::new(t.menu_pause, true, false, None);
+    let item_picker = MenuItem::new(t.menu_picker, true, None);
+    let item_expander = CheckMenuItem::new(t.menu_expander, true, expander::is_enabled(), None);
+    let item_reload = MenuItem::new(t.menu_reload, true, None);
+    let item_record = CheckMenuItem::new(t.menu_record, true, net_cfg.enabled, None);
+    let item_widget = CheckMenuItem::new(t.menu_widget, true, widget_visible, None);
+    let item_graph = MenuItem::new(t.menu_graph, true, None);
+    let item_netfolder = MenuItem::new(t.menu_netfolder, true, None);
+    let item_edit = MenuItem::new(t.menu_edit, true, None);
+    let item_folder = MenuItem::new(t.menu_folder, true, None);
     let item_autostart =
-        CheckMenuItem::new("Jalankan saat login", true, sys::autostart_enabled(AUTOSTART_VALUE), None);
-    let item_about = MenuItem::new("Tentang Abdi", true, None);
-    let item_quit = MenuItem::new("Keluar", true, None);
+        CheckMenuItem::new(t.menu_autostart, true, sys::autostart_enabled(AUTOSTART_VALUE), None);
+    let item_about = MenuItem::new(t.menu_about, true, None);
+    let item_quit = MenuItem::new(t.menu_quit, true, None);
 
     let menu = Menu::new();
     menu.append_items(&[
@@ -124,14 +132,16 @@ pub fn run() -> anyhow::Result<()> {
         }
         Err(e) => {
             tracing::error!("{e}");
-            notify("Konfigurasi bermasalah", &format!("{e}\n\nAbdi berjalan tanpa hotkey sampai konfigurasi diperbaiki (menu tray -> Muat ulang konfigurasi)."));
+            let t = lang::t();
+            notify(t.err_cfg_title, &format!("{e}\n\n{}", t.cfg_startup_note));
         }
     }
 
     // ---- text expander ---------------------------------------------------------
     if let Err(e) = expander::install() {
         tracing::error!("{e}");
-        notify("Text expander gagal", &format!("{e}\n\nHotkey tetap berfungsi."));
+        let t = lang::t();
+        notify(t.expander_fail_title, &format!("{e}\n\n{}", t.expander_fail_note));
     }
 
     // ---- loop ----------------------------------------------------------------
@@ -155,7 +165,7 @@ pub fn run() -> anyhow::Result<()> {
         if last_tip.elapsed() >= Duration::from_secs(2) {
             last_tip = Instant::now();
             let tip = if hk.paused {
-                "Abdi - dijeda".to_string()
+                lang::t().tip_paused.to_string()
             } else {
                 let (d, u) = shared.snapshot();
                 format!("Abdi — ↓ {} ↑ {}", fmt_speed_unit(d, net_cfg.unit), fmt_speed_unit(u, net_cfg.unit))
@@ -182,14 +192,15 @@ pub fn run() -> anyhow::Result<()> {
                         let failures = hk.apply();
                         tracing::info!("konfigurasi dimuat ulang ({} hotkey aktif)", hk.registered.len());
                         if failures.is_empty() {
-                            notify(APP_NAME, &format!("Konfigurasi dimuat ulang: {} hotkey aktif.", hk.registered.len()));
+                            notify(APP_NAME, &fill(lang::t().reload_ok, &[&hk.registered.len().to_string()]));
                         } else {
                             report_failures(failures);
                         }
                     }
                     Err(e) => {
                         tracing::error!("{e}");
-                        notify("Konfigurasi bermasalah", &format!("{e}\n\nKonfigurasi sebelumnya tetap dipakai."));
+                        let t = lang::t();
+                        notify(t.err_cfg_title, &format!("{e}\n\n{}", t.cfg_kept_note));
                     }
                 }
                 load_snippets();
@@ -217,10 +228,8 @@ pub fn run() -> anyhow::Result<()> {
                     }
                     Err(e) => {
                         tracing::error!("netmon.toml: {e}");
-                        notify(
-                            "netmon.toml bermasalah",
-                            &format!("{e}\n\nPengaturan monitor jaringan sebelumnya tetap dipakai."),
-                        );
+                        let t = lang::t();
+                        notify(t.netmon_err_title, &format!("{e}\n\n{}", t.netmon_kept_note));
                     }
                 }
             } else if id == item_record.id() {
@@ -258,7 +267,7 @@ pub fn run() -> anyhow::Result<()> {
                     Ok(()) => tracing::info!("autostart {}", if want { "aktif" } else { "nonaktif" }),
                     Err(e) => {
                         tracing::error!("autostart: {e:#}");
-                        notify("Autostart gagal", &format!("{e:#}"));
+                        notify(lang::t().autostart_err_title, &format!("{e:#}"));
                     }
                 }
                 item_autostart.set_checked(sys::autostart_enabled(AUTOSTART_VALUE));
@@ -301,11 +310,22 @@ fn load_netmon_config() -> NetmonConfig {
         Ok(c) => c,
         Err(e) => {
             tracing::error!("netmon.toml: {e}");
-            notify(
-                "netmon.toml bermasalah",
-                &format!("{e}\n\nPengaturan bawaan dipakai untuk monitor jaringan."),
-            );
+            let t = lang::t();
+            notify(t.netmon_err_title, &format!("{e}\n\n{}", t.netmon_default_note));
             NetmonConfig::default()
+        }
+    }
+}
+
+/// Baca `abdi.toml`; file rusak → bawaan Inggris + pemberitahuan (teks
+/// pemberitahuan tetap Inggris karena bahasa memang belum diketahui).
+fn load_abdi_config() -> AbdiConfig {
+    match AbdiConfig::load(&paths::abdi_file()) {
+        Ok(c) => c,
+        Err(e) => {
+            tracing::error!("abdi.toml: {e}");
+            notify("abdi.toml problem", &format!("{e}\n\nDefault (English) is used."));
+            AbdiConfig::default()
         }
     }
 }
@@ -380,10 +400,8 @@ fn load_snippets() {
         Err(e) => {
             tracing::error!("snippets.toml: {e}");
             expander::apply(false, Vec::new());
-            notify(
-                "snippets.toml bermasalah",
-                &format!("{e}\n\nEkspansi teks dimatikan sampai file diperbaiki (menu tray -> Muat ulang konfigurasi)."),
-            );
+            let t = lang::t();
+            notify(t.snippets_err_title, &format!("{e}\n\n{}", t.snippets_err_note));
         }
     }
 }
@@ -445,7 +463,7 @@ impl Hotkeys {
                     self.registered.push(hotkey);
                     if entry.action != Action::Picker {
                         self.picker_entries.push(PickerEntry {
-                            label: entry.display_name(),
+                            label: entry.display_name(crate::lang::current()),
                             keys: entry.keys.clone(),
                             action: entry.action.clone(),
                         });
@@ -479,7 +497,7 @@ fn to_hotkey(spec: &keys::KeySpec) -> anyhow::Result<HotKey> {
 
 fn read_config() -> Result<HotkeysFile, String> {
     let path = paths::hotkeys_file();
-    let src = std::fs::read_to_string(&path).map_err(|e| format!("Tidak bisa membaca {}: {e}", path.display()))?;
+    let src = std::fs::read_to_string(&path).map_err(|e| format!("{} {}: {}", lang::t().err_cannot_read, path.display(), e))?;
     HotkeysFile::parse(&src).map_err(|e| format!("{}: {e}", path.display()))
 }
 
@@ -488,13 +506,10 @@ fn report_failures(failures: Vec<String>) {
         return;
     }
     tracing::warn!("hotkey gagal didaftarkan: {failures:?}");
+    let t = lang::t();
     notify(
-        "Sebagian hotkey gagal didaftarkan",
-        &format!(
-            "{}\n\nKemungkinan kombinasi itu sedang dipakai program lain (mis. AutoHotkey atau Beeftext). \
-             Tutup programnya lalu pilih \"Muat ulang konfigurasi\".",
-            failures.join("\n")
-        ),
+        t.hk_fail_title,
+        &format!("{}\n\n{}", failures.join("\n"), t.hk_fail_note),
     );
 }
 
@@ -515,8 +530,9 @@ fn spawn_quietly(program: &str, arg: &str) {
 // ---------------------------------------------------------------------------
 
 fn set_tray_state(tray: &TrayIcon, active: bool) {
+    let t = lang::t();
     let _ = tray.set_icon(Some(make_icon(active)));
-    let _ = tray.set_tooltip(Some(if active { "Abdi - aktif" } else { "Abdi - dijeda" }));
+    let _ = tray.set_tooltip(Some(if active { t.tip_active } else { t.tip_paused }));
 }
 
 /// Lingkaran berwarna dengan huruf "A" putih. Hijau-teal = aktif, abu-abu = dijeda.

@@ -52,12 +52,8 @@ pub fn observe(vk: u16) {
 }
 
 fn confirm_and_kill() {
-    let jawaban = sys::message_box_confirm(
-        "Abdi - tombol panik",
-        "Hentikan SEMUA aplikasi berjendela?\n\n\
-         (Abdi dan desktop/taskbar tetap hidup; proses latar belakang tidak disentuh)\n\n\
-         Enter = ya, Esc = batal",
-    );
+    let t = crate::lang::t();
+    let jawaban = sys::message_box_confirm(t.panic_title, t.panic_body);
     let hasil = if jawaban { Some(kill_all_apps()) } else { None };
     ACTIVE.store(false, Ordering::Release);
     match hasil {

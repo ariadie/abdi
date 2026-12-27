@@ -4,15 +4,16 @@ Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust. Menggantikan
 **AutoHotkey** (sejak v0.1), **Beeftext** (sejak v0.2), dan **NetSpeedMeter** (sejak v0.3);
 berikutnya **monitor file/folder dengan log terenkripsi**.
 
-Status: **0.4.0** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
+Status: **0.4.1** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
 text expander (snippet), tombol panik Esc×5, monitor kecepatan jaringan (widget, riwayat,
-grafik trend), aksi `run` program eksternal, picker cari aksi (Ctrl+Alt+P), tray, autostart.
+grafik trend), aksi `run` program eksternal, picker cari aksi (Ctrl+Alt+P), bahasa UI
+Inggris/Indonesia (`abdi.toml`), tray, autostart.
 
 ## Isi workspace
 
 ```
 abdi/
-├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext, tombol panik, picker (entri + filter), netmon (format/CSV/agregasi)
+├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext, tombol panik, picker (entri + filter), bahasa UI (EN/ID), netmon (format/CSV/agregasi)
 └─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook, tombol panik, picker cari-aksi, sampler + widget + grafik jaringan) + biner `import-beeftext.exe`
 ```
 
@@ -31,8 +32,9 @@ D:\cargo-target\abdi\release\abdi.exe
 Target build diarahkan ke luar folder mirror Google Drive lewat `.cargo/config.toml`
 (`target-dir = "D:/cargo-target/abdi"`); lihat [BUILDING.md](BUILDING.md).
 
-Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\hotkeys.toml` berisi 13 hotkey hasil
-terjemahan skrip AutoHotkey, `%APPDATA%\abdi\snippets.toml` (text expander, kosong), dan
+Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\abdi.toml` (pengaturan umum: bahasa UI,
+bawaan Inggris), `%APPDATA%\abdi\hotkeys.toml` berisi 14 hotkey (termasuk picker) sesuai bahasa
+yang dipilih, `%APPDATA%\abdi\snippets.toml` (text expander, kosong), dan
 `%APPDATA%\abdi\netmon.toml` (monitor kecepatan jaringan). Riwayat kecepatan ada di
 `%LOCALAPPDATA%\abdi\netmon\`, log di `%LOCALAPPDATA%\abdi\logs\`.
 
@@ -174,6 +176,26 @@ Ctrl+Alt+P lagi, atau fokus pindah ke jendela lain.
 * Selama picker terbuka, text expander ditunda sementara agar ketikan di kotak filter tidak
   memicu ekspansi; dipulihkan otomatis saat jendela ditutup.
 * Picker hanya menampilkan hotkey yang berhasil didaftarkan; saat hotkey dijeda, picker kosong.
+
+## Bahasa antarmuka (abdi.toml)
+
+Teks UI aplikasi (menu tray, dialog, picker, tombol panik, widget, jendela grafik) bawaan
+**bahasa Inggris**. Untuk mengganti ke bahasa Indonesia, buka `%APPDATA%\abdi\abdi.toml`
+lalu ubah:
+
+```toml
+lang = "id"
+```
+
+Perubahan berlaku setelah Abdi **dijalankan ulang** (label menu tray dibangun sekali saat
+start). `hotkeys.toml` bawaan dibuat sesuai bahasa yang dipilih saat pertama kali; label
+turunan aksi di picker (mis. `type: "…"` / `ketik: "…"`) mengikuti bahasa UI aktif.
+
+* Yang diterjemahkan: semua teks UI di atas beserta pemberitahuan (dialog konfigurasi rusak,
+  hotkey gagal didaftarkan, dsb.).
+* Yang **tidak** diterjemahkan (bukan teks UI): pesan log `tracing`, detail pesan galat
+  validasi dari core, dan komentar di dalam file config. Nilai `name` yang Anda tulis sendiri
+  di `hotkeys.toml` ditampilkan apa adanya.
 
 ## Menulis hotkey sendiri
 

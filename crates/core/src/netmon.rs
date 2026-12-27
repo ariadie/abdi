@@ -4,6 +4,7 @@
 //! Modul ini murni (tanpa I/O, tanpa Win32) agar mudah diuji. Penulisan file
 //! dan pengambilan angka dari sistem ada di `abdi-agent` (`net.rs`, `netstore.rs`).
 
+use crate::lang::Lang;
 use chrono::{Local, NaiveDate, TimeZone, Timelike};
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -328,13 +329,14 @@ impl Bucket {
         }
     }
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Lang) -> &'static str {
+        let t = lang.texts();
         match self {
-            Bucket::Min1 => "1 menit",
-            Bucket::Min5 => "5 menit",
-            Bucket::Min15 => "15 menit",
-            Bucket::Hour1 => "1 jam",
-            Bucket::Day1 => "1 hari",
+            Bucket::Min1 => t.bucket_1m,
+            Bucket::Min5 => t.bucket_5m,
+            Bucket::Min15 => t.bucket_15m,
+            Bucket::Hour1 => t.bucket_1h,
+            Bucket::Day1 => t.bucket_1d,
         }
     }
 }
@@ -471,13 +473,14 @@ pub enum Preset {
 impl Preset {
     pub const ALL: [Preset; 5] = [Preset::H1, Preset::H6, Preset::H24, Preset::D7, Preset::D30];
 
-    pub fn label(self) -> &'static str {
+    pub fn label(self, lang: Lang) -> &'static str {
+        let t = lang.texts();
         match self {
-            Preset::H1 => "1 jam",
-            Preset::H6 => "6 jam",
-            Preset::H24 => "24 jam",
-            Preset::D7 => "7 hari",
-            Preset::D30 => "30 hari",
+            Preset::H1 => t.preset_1h,
+            Preset::H6 => t.preset_6h,
+            Preset::H24 => t.preset_24h,
+            Preset::D7 => t.preset_7d,
+            Preset::D30 => t.preset_30d,
         }
     }
 
@@ -757,7 +760,8 @@ rusak total
         let (from, to) = preset_bounds(Preset::H24, 1_000_000);
         assert_eq!(to - from, 86_400);
         assert_eq!(from, 1_000_000 - 86_400);
-        assert_eq!(Preset::H1.label(), "1 jam");
+        assert_eq!(Preset::H1.label(Lang::Id), "1 jam");
+        assert_eq!(Preset::H1.label(Lang::En), "1 hour");
         assert_eq!(Preset::ALL.len(), 5);
 
         let a = NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();

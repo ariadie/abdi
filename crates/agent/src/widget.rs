@@ -119,7 +119,7 @@ fn plain_width(cfg: &NetmonConfig, s: f32) -> i32 {
 pub fn create(shared: Arc<NetShared>, cfg: &NetmonConfig, state: &NetState) -> anyhow::Result<HWND> {
     ensure_class();
     let class = gdi::wide(CLASS_NAME);
-    let title = gdi::wide("Abdi - kecepatan jaringan");
+    let title = gdi::wide(crate::lang::t().widget_title);
     let boxed = Box::new(WState { shared, cfg: cfg.clone() });
     let hwnd = unsafe {
         CreateWindowExW(
@@ -267,8 +267,8 @@ fn show_context_menu(hwnd: HWND) {
         let mut pt = POINT { x: 0, y: 0 };
         GetCursorPos(&mut pt);
         let menu = CreatePopupMenu();
-        let a = gdi::wide("Grafik kecepatan jaringan…");
-        let b = gdi::wide("Sembunyikan widget");
+        let a = gdi::wide(crate::lang::t().menu_graph);
+        let b = gdi::wide(crate::lang::t().widget_hide);
         AppendMenuW(menu, MF_STRING, 1, a.as_ptr());
         AppendMenuW(menu, MF_STRING, 2, b.as_ptr());
         SetForegroundWindow(hwnd);

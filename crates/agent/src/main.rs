@@ -21,6 +21,8 @@ mod expander;
 #[cfg(windows)]
 mod gdi;
 #[cfg(windows)]
+mod lang;
+#[cfg(windows)]
 mod net;
 #[cfg(windows)]
 mod netstore;

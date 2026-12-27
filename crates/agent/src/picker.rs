@@ -113,7 +113,7 @@ fn ensure_class() {
 fn create_and_show() -> anyhow::Result<()> {
     ensure_class();
     let class = gdi::wide(CLASS_NAME);
-    let title = gdi::wide("Abdi — cari aksi");
+    let title = gdi::wide(crate::lang::t().picker_title);
     let hwnd = unsafe {
         CreateWindowExW(
             (WS_EX_TOOLWINDOW | WS_EX_TOPMOST) as u32,
@@ -352,7 +352,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
                 gdi::frame_rect(hdc, 0, 0, w, h, BORDER);
                 if let Some(st) = pstate::<PickerState>(hwnd) {
                     if st.filtered.is_empty() {
-                        let teks = "Tidak ada aksi yang cocok";
+                        let teks = crate::lang::t().picker_empty;
                         let tw = gdi::text_width(hdc, st.item_font.0, teks);
                         let y = rc.top + gdi::px(PAD + EDIT_H + GAP, st.scale) + gdi::px(ITEM_H * MIN_ROWS as f32 / 2.0, st.scale) - gdi::px(9.0, st.scale);
                         gdi::text(hdc, st.item_font.0, MUTED, (w - tw) / 2, y, teks);

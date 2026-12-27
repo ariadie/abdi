@@ -6,9 +6,11 @@
 //! * Jendela disembunyikan (bukan dihancurkan) saat ditutup agar bisa dibuka lagi.
 
 use crate::gdi::{self, MemDc, Rgb, UiFont};
+use crate::lang;
 use crate::netstore::{self, NetmonConfig};
 use crate::paths;
 use crate::sys;
+use abdi_core::lang::fill;
 use abdi_core::netmon::{self, fmt_bytes, fmt_speed_unit, Bucket, Gap, Point, Preset};
 use chrono::{Local, NaiveDate, TimeZone};
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -36,8 +38,7 @@ const TIMER_INTERVAL_MS: u32 = 30_000;
 const BASE_W: f32 = 920.0;
 const BASE_H: f32 = 560.0;
 
-const CHIP_LABELS: [&str; 5] = ["1 jam", "6 jam", "24 jam", "7 hari", "30 hari"];
-const CUSTOM_LABEL: &str = "Kustom…";
+// Label chip & dialog diambil dari tabel bahasa UI (crate::lang::t()).
 const CHIP_W: [f32; 6] = [58.0, 58.0, 64.0, 62.0, 68.0, 80.0];
 
 const BG_CHART: Rgb = (0xF8, 0xFA, 0xFC);
@@ -176,7 +177,7 @@ pub fn open(cfg: &NetmonConfig) {
 fn create_and_show(cfg: &NetmonConfig) -> anyhow::Result<()> {
     ensure_class();
     let class = gdi::wide(CLASS_NAME);
-    let title = gdi::wide("Abdi — Grafik kecepatan jaringan");
+    let title = gdi::wide(lang::t().chart_title);
     let sel = Sel::Preset(Preset::H24);
     let data = load_data(&sel, Local::now().timestamp());
     let boxed = Box::new(ChartState { cfg: cfg.clone(), sel, data, custom_dlg: std::ptr::null_mut() });
@@ -302,6 +303,7 @@ unsafe fn paint(hwnd: HWND) {
     let dc = mem.dc;
     let s = gdi::scale_of(hwnd);
     let lay = layout(w, h, s);
+    let t = lang::t();
 
     gdi::fill_rect(dc, 0, 0, w, h, BG_CHART);
 
@@ -325,7 +327,8 @@ unsafe fn paint(hwnd: HWND) {
     };
     for (i, &(cx, cy, cw, ch)) in lay.chips.iter().enumerate() {
         let active = active_idx == Some(i);
-        let label = if i < 5 { CHIP_LABELS[i] } else { CUSTOM_LABEL };
+        let labels = [t.chip_h1, t.chip_h6, t.chip_h24, t.chip_d7, t.chip_d30, t.chip_custom];
+        let label = labels[i];
         let ty = cy + (ch - gdi::px(15.0, s)) / 2;
         if active {
             gdi::fill_rect(dc, cx, cy, cw, ch, CHIP_ACTIVE);
@@ -344,7 +347,7 @@ unsafe fn paint(hwnd: HWND) {
 
     let data = &st.data;
     if data.points.is_empty() {
-        let msg = "Tidak ada data untuk rentang ini.";
+        let msg = t.chart_no_data;
         let tw = gdi::text_width(dc, font_text.0, msg);
         gdi::text(dc, font_text.0, MUTED, pl + (pw - tw) / 2, pt + ph / 2 - gdi::px(8.0, s), msg);
     } else {
@@ -401,14 +404,17 @@ unsafe fn paint(hwnd: HWND) {
     let mut y = pb + gdi::px(26.0, s);
     let sw = gdi::px(10.0, s);
     gdi::fill_rect(dc, foot_x, y + gdi::px(3.0, s), sw, sw, down_col);
-    let tw_down = gdi::text(dc, font_small.0, TEXT, foot_x + sw + gdi::px(5.0, s), y, "Unduh");
+    let tw_down = gdi::text(dc, font_small.0, TEXT, foot_x + sw + gdi::px(5.0, s), y, t.legend_down);
     let lx2 = foot_x + sw + gdi::px(5.0, s) + tw_down + gdi::px(18.0, s);
     gdi::fill_rect(dc, lx2, y + gdi::px(3.0, s), sw, sw, up_col);
-    gdi::text(dc, font_small.0, TEXT, lx2 + sw + gdi::px(5.0, s), y, "Unggah");
+    gdi::text(dc, font_small.0, TEXT, lx2 + sw + gdi::px(5.0, s), y, t.legend_up);
 
     let info = match st.sel {
-        Sel::Custom(a, b) => format!("Kustom: {} s/d {}", a.format("%Y-%m-%d"), b.format("%Y-%m-%d")),
-        Sel::Preset(_) => format!("Rata-rata per {}", data.bucket.label()),
+        Sel::Custom(a, b) => fill(
+            t.info_custom,
+            &[&a.format("%Y-%m-%d").to_string(), &b.format("%Y-%m-%d").to_string()],
+        ),
+        Sel::Preset(_) => fill(t.info_avg, &[data.bucket.label(lang::current())]),
     };
     gdi::text_right(dc, font_small.0, MUTED, pr, y, &info);
     y += gdi::px(19.0, s);
@@ -416,32 +422,33 @@ unsafe fn paint(hwnd: HWND) {
     if !data.points.is_empty() {
         let avg_down = if data.covered_ms > 0 { data.total_down * 1000 / data.covered_ms } else { 0 };
         let avg_up = if data.covered_ms > 0 { data.total_up * 1000 / data.covered_ms } else { 0 };
-        let line_down = format!(
-            "Unduh: {} · rata² {} · puncak {}",
-            fmt_bytes(data.total_down),
-            fmt_speed_unit(avg_down, st.cfg.unit),
-            fmt_speed_unit(data.peak_down as u64, st.cfg.unit)
+        let line_down = fill(
+            t.sum_down,
+            &[
+                &fmt_bytes(data.total_down),
+                &fmt_speed_unit(avg_down, st.cfg.unit),
+                &fmt_speed_unit(data.peak_down as u64, st.cfg.unit),
+            ],
         );
-        let line_up = format!(
-            "Unggah: {} · rata² {} · puncak {}",
-            fmt_bytes(data.total_up),
-            fmt_speed_unit(avg_up, st.cfg.unit),
-            fmt_speed_unit(data.peak_up as u64, st.cfg.unit)
+        let line_up = fill(
+            t.sum_up,
+            &[
+                &fmt_bytes(data.total_up),
+                &fmt_speed_unit(avg_up, st.cfg.unit),
+                &fmt_speed_unit(data.peak_up as u64, st.cfg.unit),
+            ],
         );
         gdi::text(dc, font_bold.0, TEXT, foot_x, y, &line_down);
         y += gdi::px(18.0, s);
         gdi::text(dc, font_small.0, TEXT, foot_x, y, &line_up);
         y += gdi::px(18.0, s);
         if let Some(g) = data.gaps.first() {
+            let awal = span_label(g.start_ts, data.bucket);
+            let akhir = span_label(g.end_ts, data.bucket);
             let note = if data.gaps.len() == 1 {
-                format!("Data kosong: {}–{}", span_label(g.start_ts, data.bucket), span_label(g.end_ts, data.bucket))
+                fill(t.gap_one, &[&awal, &akhir])
             } else {
-                format!(
-                    "Data kosong: {}–{} (+{} lainnya)",
-                    span_label(g.start_ts, data.bucket),
-                    span_label(g.end_ts, data.bucket),
-                    data.gaps.len() - 1
-                )
+                fill(t.gap_many, &[&awal, &akhir, &(data.gaps.len() - 1).to_string()])
             };
             gdi::text(dc, font_small.0, MUTED, foot_x, y, &note);
         }
@@ -571,7 +578,7 @@ fn open_custom_dialog(chart: HWND) {
     }
     ensure_dlg_class();
     let class = gdi::wide(DLG_CLASS);
-    let title = gdi::wide("Abdi — Rentang kustom");
+    let title = gdi::wide(lang::t().dlg_title);
     let (tx, ty, tw, th) = unsafe {
         let mut cr = RECT { left: 0, top: 0, right: 0, bottom: 0 };
         GetWindowRect(chart, &mut cr);
@@ -665,7 +672,8 @@ unsafe extern "system" fn dlg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             let pad = gdi::px(14.0, s);
             let ew = cw - pad * 2;
             let eh = gdi::px(24.0, s);
-            let lbl1 = child("STATIC", "Dari tanggal (YYYY-MM-DD):", WS_CHILD | WS_VISIBLE, pad, gdi::px(12.0, s), ew, gdi::px(18.0, s));
+            let dt = lang::t();
+            let lbl1 = child("STATIC", dt.dlg_from, WS_CHILD | WS_VISIBLE, pad, gdi::px(12.0, s), ew, gdi::px(18.0, s));
             let e1 = child(
                 "EDIT",
                 "",
@@ -675,7 +683,7 @@ unsafe extern "system" fn dlg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                 ew,
                 eh,
             );
-            let lbl2 = child("STATIC", "Sampai tanggal (YYYY-MM-DD):", WS_CHILD | WS_VISIBLE, pad, gdi::px(66.0, s), ew, gdi::px(18.0, s));
+            let lbl2 = child("STATIC", dt.dlg_to, WS_CHILD | WS_VISIBLE, pad, gdi::px(66.0, s), ew, gdi::px(18.0, s));
             let e2 = child(
                 "EDIT",
                 "",
@@ -690,7 +698,7 @@ unsafe extern "system" fn dlg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             let by = ch - bh - gdi::px(14.0, s);
             let ok = child(
                 "BUTTON",
-                "Terapkan",
+                dt.dlg_apply,
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON as u32,
                 cw - pad - bw,
                 by,
@@ -699,7 +707,7 @@ unsafe extern "system" fn dlg_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             );
             let cancel = child(
                 "BUTTON",
-                "Batal",
+                dt.dlg_cancel,
                 WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON as u32,
                 cw - pad - bw - gdi::px(8.0, s) - bw,
                 by,
@@ -782,25 +790,21 @@ unsafe fn apply_custom(dlg: HWND) {
     let min_date = today - chrono::Duration::days(retention - 1);
     let parse = |s: &str| NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d").ok();
     let (Some(from), Some(to)) = (parse(&from_s), parse(&to_s)) else {
-        sys::message_box("Rentang kustom", "Format tanggal harus YYYY-MM-DD, mis. 2026-12-20.");
+        let t = lang::t();
+        sys::message_box(t.dlg_err_title, t.dlg_err_format);
         return;
     };
     if to < from {
-        sys::message_box("Rentang kustom", "Tanggal akhir harus sama atau setelah tanggal awal.");
+        sys::message_box(lang::t().dlg_err_title, lang::t().dlg_err_order);
         return;
     }
     if to > today {
-        sys::message_box("Rentang kustom", "Tanggal akhir tidak boleh melewati hari ini.");
+        sys::message_box(lang::t().dlg_err_title, lang::t().dlg_err_future);
         return;
     }
     if from < min_date {
-        sys::message_box(
-            "Rentang kustom",
-            &format!(
-                "Tanggal awal paling lama {} hari lalu (batas retensi riwayat).",
-                retention
-            ),
-        );
+        let t = lang::t();
+        sys::message_box(t.dlg_err_title, &fill(t.dlg_err_retention, &[&retention.to_string()]));
         return;
     }
     st.sel = Sel::Custom(from, to);
