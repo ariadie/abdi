@@ -4,16 +4,16 @@ Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust. Menggantikan
 **AutoHotkey** (sejak v0.1), **Beeftext** (sejak v0.2), dan **NetSpeedMeter** (sejak v0.3);
 berikutnya **monitor file/folder dengan log terenkripsi**.
 
-Status: **0.3.0** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
+Status: **0.4.0** — hotkey global, transformasi clipboard, penyisipan teks bervariabel,
 text expander (snippet), tombol panik Esc×5, monitor kecepatan jaringan (widget, riwayat,
-grafik trend), tray, autostart.
+grafik trend), aksi `run` program eksternal, picker cari aksi (Ctrl+Alt+P), tray, autostart.
 
 ## Isi workspace
 
 ```
 abdi/
-├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext, tombol panik, netmon (format/CSV/agregasi)
-└─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook, tombol panik, sampler + widget + grafik jaringan) + biner `import-beeftext.exe`
+├─ crates/core/    # logika murni (diuji): transformasi teks, format tanggal, variabel, parser hotkey, config, snippet, importer Beeftext, tombol panik, picker (entri + filter), netmon (format/CSV/agregasi)
+└─ crates/agent/   # biner `abdi.exe` (tray, hotkey global, clipboard, SendInput, keyboard hook, tombol panik, picker cari-aksi, sampler + widget + grafik jaringan) + biner `import-beeftext.exe`
 ```
 
 ## Membangun dan menjalankan (di Windows 11)
@@ -44,6 +44,7 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 | Menu | Fungsi |
 |---|---|
 | Jeda hotkey | melepas semua hotkey sementara (tombol kembali normal di semua aplikasi) |
+| Cari aksi… (Ctrl+Alt+P) | buka picker: daftar semua aksi, ketik untuk menyaring, Enter menjalankan |
 | Muat ulang konfigurasi | baca ulang `hotkeys.toml`, `snippets.toml`, **dan** `netmon.toml` (sampler jaringan dijalankan ulang); bila ada galat, konfigurasi lama tetap dipakai |
 | Edit hotkeys.toml | buka di Notepad |
 | Buka folder konfigurasi | buka `%APPDATA%\abdi` di Explorer |
@@ -59,6 +60,7 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 
 | Hotkey | Fungsi |
 |---|---|
+| Ctrl+Alt+P | Buka picker — cari & jalankan semua aksi tanpa menghafal |
 | Ctrl+Shift+U / L | HURUF BESAR / huruf kecil (teks di clipboard, lalu ditempel) |
 | Ctrl+Shift+K | Title Case (kata kecil seperti "and", "of" tetap kecil; kata pertama selalu kapital) |
 | Ctrl+Shift+8 / 9 | spasi → `_` / `_` → spasi |
@@ -158,6 +160,21 @@ level kernel, aplikasi yang Not Responding sekalipun tetap mati tanpa perlu perh
 * Catatan: data yang belum disimpan di aplikasi yang dihentikan hilang; hasil eksekusi
   tercatat di log (`tombol panik: N proses dihentikan`).
 
+## Picker — cari aksi tanpa menghafal
+
+Tekan **Ctrl+Alt+P** (atau menu tray → **Cari aksi…**) → jendela kecil berisi daftar SEMUA
+aksi Abdi yang aktif, lengkap dengan nama dan kombinasinya. Ketik untuk menyaring (substring
+pada nama atau tombol), `↑`/`↓` memilih, **Enter menjalankan**. Menutup: `Esc`, menekan
+Ctrl+Alt+P lagi, atau fokus pindah ke jendela lain.
+
+* Aksi apa pun bisa dijalankan dari picker — termasuk aksi pribadi di `hotkeys.toml` seperti
+  menjalankan alat khusus laptop. Yang perlu dihafal tinggal satu kombinasi.
+* `name = "…"` (opsional) per hotkey = label di picker; tanpa `name`, label diturunkan dari
+  aksinya (mis. `jalankan: alat.cmd -GetFanLevel`).
+* Selama picker terbuka, text expander ditunda sementara agar ketikan di kotak filter tidak
+  memicu ekspansi; dipulihkan otomatis saat jendela ditutup.
+* Picker hanya menampilkan hotkey yang berhasil didaftarkan; saat hotkey dijeda, picker kosong.
+
 ## Menulis hotkey sendiri
 
 ```toml
@@ -172,12 +189,21 @@ action = { type = "clipboard_transform", paste = true, pipeline = [
 [[hotkey]]
 keys = "Ctrl+Alt+T"
 action = { type = "insert", text = "Catatan #{date:dd MMMM yyyy}: " }
+
+[[hotkey]]
+keys = "Ctrl+Alt+R"
+action = { type = "run", program = 'C:\Alat\alat.cmd', args = ["--cepat"] }
 ```
 
 * Langkah pipeline: `upper lower title replace regex remove trim snake kebab camel pascal`.
 * Variabel: `#{date:fmt}`, `#{time:fmt}`, `#{dateTime:fmt}`, `#{clipboard}`, `#{envVar:NAMA}`; tulis `##{` untuk literal `#{`.
 * Token tanggal (sama dengan AutoHotkey): `yyyy yy MMMM MMM MM M dddd ddd dd d HH H hh h mm m ss s tt`; literal diapit `'...'`.
 * Hotkey wajib memakai minimal Ctrl, Alt, atau Win.
+* `name = "…"` (opsional) memberi label yang tampil di picker; tanpa itu label diturunkan dari aksi.
+* Aksi `run` menjalankan program seperti Win+R (`.exe`, `.cmd`/`.bat`, dokumen terasosiasi,
+  pintasan `.lnk`); `admin = true` meminta elevasi (UAC). Alat yang spesifik ke satu komputer
+  (mis. kontrol hardware laptop tertentu) cukup ditulis di `hotkeys.toml` milik pengguna itu —
+  tidak ada dalam aplikasi, sehingga Abdi tetap generik dan bisa dipakai siapa saja.
 
 ## Batasan yang perlu diketahui
 
@@ -192,4 +218,4 @@ action = { type = "insert", text = "Catatan #{date:dd MMMM yyyy}: " }
 2. ✅ Text expander (hook keyboard, matcher, importer Beeftext) → Beeftext dimatikan (v0.2.0)
 3. ✅ Monitor kecepatan jaringan: widget, riwayat CSV per menit, grafik trend → NetSpeedMeter dimatikan (v0.3.0)
 4. Modul `fsmon`: `notify` + log terenkripsi (X25519 + XChaCha20-Poly1305, kunci dibuka dengan password) + viewer
-5. Picker, per-app exclude, UI editor, mode admin opsional (USN Journal, ETW)
+5. ✅ Picker cari-aksi; per-app exclude, UI editor, mode admin opsional (USN Journal, ETW)

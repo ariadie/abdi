@@ -1,14 +1,34 @@
-//! Eksekusi `Action` (dari hotkey, nanti juga dari kombo/picker).
+//! Eksekusi `Action` (dari hotkey, tray, dan picker) via satu jalur.
+//!
+//! `dispatch` menjalankan aksi di thread latar belakang; penjaga `BUSY`
+//! mencegah aksi menumpuk (mis. tombol ditahan sehingga hotkey berulang).
 
 use crate::sys;
 use abdi_core::{step::run_pipeline, vars, Action};
 use anyhow::{anyhow, Context as _};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// Di atas panjang ini (atau bila ada baris baru) teks ditempel lewat clipboard,
 /// karena lebih cepat dan lebih andal daripada mengetik karakter satu per satu.
 const TYPE_LIMIT_CHARS: usize = 120;
 const MODIFIER_TIMEOUT: Duration = Duration::from_millis(800);
+
+static BUSY: AtomicBool = AtomicBool::new(false);
+
+/// Jalankan `action` di thread latar belakang; bila masih ada aksi berjalan,
+/// permintaan ini diabaikan. Dipakai hotkey, menu tray, dan picker.
+pub fn dispatch(action: Action) {
+    if BUSY.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
+        return; // aksi sebelumnya masih berjalan
+    }
+    std::thread::spawn(move || {
+        if let Err(e) = execute(&action) {
+            tracing::error!("aksi gagal: {e:#}");
+        }
+        BUSY.store(false, Ordering::Release);
+    });
+}
 
 struct SysContext;
 
@@ -40,6 +60,13 @@ pub fn execute(action: &Action) -> anyhow::Result<()> {
                 std::thread::sleep(Duration::from_millis(30));
                 sys::send_ctrl_v()?;
             }
+            Ok(())
+        }
+        Action::Run { program, args, admin } => sys::shell_execute(program, args, *admin),
+        Action::Picker => {
+            // Jendela picker dibuat di thread main-loop: buka/tutup hanya
+            // diteruskan; peristiwa hotkey picker ditangani langsung di app.rs.
+            crate::picker::toggle();
             Ok(())
         }
         Action::About => {

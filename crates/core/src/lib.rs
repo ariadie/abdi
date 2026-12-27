@@ -9,6 +9,7 @@
 //! * [`panic`]   – logika tombol panik Esc×5
 //! * [`keys`]    – parser string hotkey, mis. "Ctrl+Shift+U"
 //! * [`config`]  – model `hotkeys.toml`
+//! * [`picker`]  – entri daftar aksi + filter picker (murni)
 //! * [`netmon`]  – monitor kecepatan jaringan: format, CSV harian, agregasi trend
 
 pub mod beeftext;
@@ -17,12 +18,14 @@ pub mod datefmt;
 pub mod keys;
 pub mod netmon;
 pub mod panic;
+pub mod picker;
 pub mod snippet;
 pub mod step;
 pub mod text;
 pub mod vars;
 
 pub use config::{Action, Hotkey, HotkeysFile};
+pub use picker::PickerEntry;
 pub use snippet::{Snippet, SnippetsFile};
 pub use step::Step;
 

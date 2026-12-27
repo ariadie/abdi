@@ -4,9 +4,9 @@
 //! menjalankan message loop (`sys::pump_messages`). Aksi dieksekusi di thread terpisah
 //! agar loop tidak tertahan.
 
-use crate::{actions, chart, expander, logging, net, netstore, paths, sys, widget};
+use crate::{actions, chart, expander, logging, net, netstore, paths, picker, sys, widget};
 use abdi_core::netmon::{fmt_speed_unit, patch_enabled};
-use abdi_core::{keys, Action, HotkeysFile};
+use abdi_core::{keys, Action, HotkeysFile, PickerEntry};
 use anyhow::{anyhow, Context as _};
 use global_hotkey::{
     hotkey::{Code, HotKey, Modifiers},
@@ -16,10 +16,7 @@ use netstore::{NetState, NetmonConfig};
 use std::{
     collections::HashMap,
     str::FromStr,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
+    sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
 };
 use tray_icon::{
@@ -31,9 +28,6 @@ use windows_sys::Win32::Foundation::HWND;
 const APP_NAME: &str = "Abdi";
 const MUTEX_NAME: &str = "Local\\Abdi.Agent.Singleton";
 const AUTOSTART_VALUE: &str = "Abdi";
-
-/// Mencegah aksi menumpuk (mis. tombol ditahan sehingga hotkey berulang).
-static BUSY: AtomicBool = AtomicBool::new(false);
 
 pub fn run() -> anyhow::Result<()> {
     let _log_guard = logging::init().ok(); // tanpa log pun agen tetap jalan
@@ -80,6 +74,7 @@ pub fn run() -> anyhow::Result<()> {
 
     // ---- tray ----------------------------------------------------------------
     let item_pause = CheckMenuItem::new("Jeda hotkey", true, false, None);
+    let item_picker = MenuItem::new("Cari aksi…  (Ctrl+Alt+P)", true, None);
     let item_expander = CheckMenuItem::new("Ekspansi otomatis (snippet)", true, expander::is_enabled(), None);
     let item_reload = MenuItem::new("Muat ulang konfigurasi", true, None);
     let item_record = CheckMenuItem::new("Rekam kecepatan jaringan", true, net_cfg.enabled, None);
@@ -96,6 +91,7 @@ pub fn run() -> anyhow::Result<()> {
     let menu = Menu::new();
     menu.append_items(&[
         &item_pause,
+        &item_picker,
         &item_reload,
         &item_expander,
         &PredefinedMenuItem::separator(),
@@ -177,6 +173,8 @@ pub fn run() -> anyhow::Result<()> {
                 report_failures(hk.apply());
                 set_tray_state(&tray, !hk.paused);
                 tracing::info!("hotkey {}", if hk.paused { "dijeda" } else { "dilanjutkan" });
+            } else if id == item_picker.id() {
+                picker::toggle();
             } else if id == item_reload.id() {
                 match read_config() {
                     Ok(cfg) => {
@@ -268,7 +266,7 @@ pub fn run() -> anyhow::Result<()> {
                 expander::set_enabled(!expander::is_enabled());
                 item_expander.set_checked(expander::is_enabled());
             } else if id == item_about.id() {
-                let _ = actions::execute(&Action::About);
+                actions::dispatch(Action::About);
             }
         }
 
@@ -277,7 +275,13 @@ pub fn run() -> anyhow::Result<()> {
                 continue;
             }
             if let Some(action) = hk.actions.get(&ev.id()).cloned() {
-                dispatch(action);
+                // Jendela picker harus dibuat di thread main-loop (message loop
+                // yang sama dengan widget/grafik); aksi lain di thread latar.
+                if action == Action::Picker {
+                    picker::toggle();
+                } else {
+                    actions::dispatch(action);
+                }
             }
         }
     }
@@ -394,6 +398,7 @@ struct Hotkeys {
     paused: bool,
     registered: Vec<HotKey>,
     actions: HashMap<u32, Action>,
+    picker_entries: Vec<PickerEntry>,
 }
 
 impl Hotkeys {
@@ -404,6 +409,7 @@ impl Hotkeys {
             paused: false,
             registered: Vec::new(),
             actions: HashMap::new(),
+            picker_entries: Vec::new(),
         })
     }
 
@@ -419,7 +425,9 @@ impl Hotkeys {
     /// Mengembalikan daftar hotkey yang gagal didaftarkan.
     fn apply(&mut self) -> Vec<String> {
         self.clear();
+        self.picker_entries.clear();
         if self.paused {
+            picker::set_entries(Vec::new()); // dijeda: picker juga kosong
             return Vec::new();
         }
         let mut failures = Vec::new();
@@ -435,10 +443,18 @@ impl Hotkeys {
                 Ok(hotkey) => {
                     self.actions.insert(hotkey.id(), entry.action.clone());
                     self.registered.push(hotkey);
+                    if entry.action != Action::Picker {
+                        self.picker_entries.push(PickerEntry {
+                            label: entry.display_name(),
+                            keys: entry.keys.clone(),
+                            action: entry.action.clone(),
+                        });
+                    }
                 }
                 Err(e) => failures.push(format!("{} ({e})", entry.keys)),
             }
         }
+        picker::set_entries(std::mem::take(&mut self.picker_entries));
         failures
     }
 }
@@ -492,18 +508,6 @@ fn spawn_quietly(program: &str, arg: &str) {
     if let Err(e) = std::process::Command::new(program).arg(arg).spawn() {
         tracing::error!("gagal menjalankan {program}: {e}");
     }
-}
-
-fn dispatch(action: Action) {
-    if BUSY.compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire).is_err() {
-        return; // aksi sebelumnya masih berjalan
-    }
-    std::thread::spawn(move || {
-        if let Err(e) = actions::execute(&action) {
-            tracing::error!("aksi gagal: {e:#}");
-        }
-        BUSY.store(false, Ordering::Release);
-    });
 }
 
 // ---------------------------------------------------------------------------

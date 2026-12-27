@@ -27,6 +27,8 @@ mod netstore;
 #[cfg(windows)]
 mod panic;
 #[cfg(windows)]
+mod picker;
+#[cfg(windows)]
 mod sys;
 #[cfg(windows)]
 mod widget;

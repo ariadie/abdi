@@ -246,3 +246,89 @@ pub fn set_autostart(name: &str, exe_path: &str, enable: bool) -> anyhow::Result
     }
     Ok(())
 }
+
+// ---------------------------------------------------------------------------
+// Menjalankan program eksternal (aksi hotkey `run`)
+// ---------------------------------------------------------------------------
+
+/// Jalankan `program` lewat shell, seperti mengetiknya di Win+R: mendukung
+/// `.exe`, `.cmd`/`.bat` (lewat asosiasi), dokumen terasosiasi, dan pintasan
+/// `.lnk`. Folder program dipakai sebagai direktori kerja. `admin = true`
+/// meminta elevasi (dialog UAC, verb "runas"). Tidak menunggu program selesai;
+/// kegagalan peluncuran (file tidak ada, akses ditolak, dst.) menjadi `Err`.
+pub fn shell_execute(program: &str, args: &[String], admin: bool) -> anyhow::Result<()> {
+    use windows_sys::Win32::System::Com::{
+        CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    };
+    use windows_sys::Win32::UI::Shell::{
+        ShellExecuteExW, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+    };
+    use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    /// Argumen berisi spasi (atau kosong) dibungkus kutip; aturan kutip penuh
+    /// argv-to-string Windows tidak diterapkan (cukup untuk pemakaian umum).
+    fn quote(a: &str) -> String {
+        if a.is_empty() || a.contains(' ') {
+            format!("\"{a}\"")
+        } else {
+            a.to_string()
+        }
+    }
+
+    let file = wide(program);
+    let params = wide(&args.iter().map(|a| quote(a)).collect::<Vec<_>>().join(" "));
+    let dir = wide(
+        &std::path::Path::new(program)
+            .parent()
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
+    let verb = admin.then(|| wide("runas"));
+
+    let mut sei: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
+    sei.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
+    sei.fMask = SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+    sei.lpVerb = verb.as_ref().map_or(std::ptr::null(), |v| v.as_ptr());
+    sei.lpFile = file.as_ptr();
+    sei.lpParameters = params.as_ptr();
+    sei.lpDirectory = dir.as_ptr();
+    sei.nShow = SW_SHOWNORMAL as i32;
+
+    // ShellExecuteEx butuh COM pada thread pemanggil; thread dispatcher hotkey
+    // belum tentu sudah init. RPC_E_CHANGED_MODE (sudah init beda mode) tetap OK.
+    let hr = unsafe { CoInitializeEx(std::ptr::null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32) };
+    let launched = unsafe { ShellExecuteExW(&mut sei) };
+    if hr == 0 || hr == 1 {
+        // S_OK / S_FALSE: panggilan kita yang berhasil, wajib diimbangi.
+        unsafe { CoUninitialize() };
+    }
+    if launched == 0 {
+        let code = sei.hInstApp as isize; // SE_ERR_* bila ShellExecuteExW gagal
+        return Err(match code {
+            2 => anyhow::anyhow!("file tidak ditemukan: {program}"),
+            3 => anyhow::anyhow!("path tidak ditemukan: {program}"),
+            5 => anyhow::anyhow!("akses ditolak: {program} (coba admin = true)"),
+            31 => anyhow::anyhow!("tidak ada aplikasi terasosiasi dengan file ini: {program}"),
+            _ => anyhow::anyhow!("gagal menjalankan {program} (kode {code})"),
+        });
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Verifikasi manual jalur ShellExecuteExW dari ujung ke ujung:
+    /// `cargo test -p abdi-agent shell_execute_launches -- --ignored`
+    #[test]
+    #[ignore = "meluncurkan proses nyata (jendela cmd muncul sekejap)"]
+    fn shell_execute_launches_process() {
+        let out = std::env::temp_dir().join("abdi_shell_exec_probe.txt");
+        let _ = std::fs::remove_file(&out);
+        shell_execute("cmd", &["/C".into(), format!("echo ok> {}", out.display())], false).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(800));
+        assert!(out.exists(), "proses tidak jalan (file probe tidak dibuat)");
+        let _ = std::fs::remove_file(&out);
+    }
+}
