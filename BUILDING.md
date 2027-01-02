@@ -149,7 +149,7 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Abdi /t REG_SZ /
 Abdi adalah satu file exe tanpa installer dan tanpa dependensi runtime tambahan:
 
 1. Salin `D:\cargo-target\abdi\release\abdi.exe` ke mesin/lokasi tujuan.
-2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (16 hotkey sesuai bahasa pilihan).
+2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (17 hotkey sesuai bahasa pilihan).
 3. Sesuaikan `hotkeys.toml` dan `snippets.toml` (impor combo aplikasi text expander lain bila ada:
    `import-combos "<folder-data-aplikasi-asal>\comboList.json" -o "%APPDATA%\abdi\snippets.toml"`), lalu pilih
    "Jalankan saat login" dari tray.

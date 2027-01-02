@@ -26,9 +26,10 @@ penomoran versi mengikuti [SemVer](https://semver.org/lang/id/).
 
 ### Ditambah
 - Bahasa UI **Tionghoa Sederhana** (简体中文): `lang = "zh"` di `abdi.toml`, lengkap dengan
-  `hotkeys.toml` bawaan berbahasa Mandarin (16 hotkey) dan label turunan picker.
+  `hotkeys.toml` bawaan berbahasa Mandarin (17 hotkey) dan label turunan picker.
 - Tombol fungsi **F1–F24 boleh dipakai tanpa modifier** (`keys = "F6"`); huruf, digit, dan
   tombol lain tetap wajib minimal Ctrl/Alt/Win agar tidak menelan pengetikan biasa.
+  `hotkeys.toml` bawaan kini menyertakan contoh aktif `F9` → picker (17 hotkey bawaan).
 - **Stopwatch timer**: aksi `timer` per `id` (`op = "start"` / `"stop"`) — tombol stop
   menyisipkan durasi `mm:ss` (menjadi `h:mm:ss` bila ≥ 1 jam) di posisi kursor; pasangan
   bawaan `Ctrl+Alt+T` / `Ctrl+Alt+Y`.

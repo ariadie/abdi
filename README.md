@@ -37,7 +37,7 @@ Target build diarahkan ke luar folder mirror Google Drive lewat `.cargo/config.t
 (`target-dir = "D:/cargo-target/abdi"`); lihat [BUILDING.md](BUILDING.md).
 
 Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\abdi.toml` (pengaturan umum: bahasa UI,
-bawaan Inggris), `%APPDATA%\abdi\hotkeys.toml` berisi 16 hotkey (termasuk picker) sesuai bahasa
+bawaan Inggris), `%APPDATA%\abdi\hotkeys.toml` berisi 17 hotkey (termasuk picker) sesuai bahasa
 yang dipilih, `%APPDATA%\abdi\snippets.toml` (text expander, kosong), dan
 `%APPDATA%\abdi\netmon.toml` (monitor kecepatan jaringan). Riwayat kecepatan ada di
 `%LOCALAPPDATA%\abdi\netmon\`, log di `%LOCALAPPDATA%\abdi\logs\`.
@@ -69,6 +69,7 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 | Hotkey | Fungsi |
 |---|---|
 | Ctrl+Alt+P | Buka picker — cari & jalankan semua aksi tanpa menghafal |
+| F9 | Buka picker — contoh tombol fungsi mandiri (F1–F24 boleh tanpa modifier) |
 | Ctrl+Shift+U / L | HURUF BESAR / huruf kecil (teks di clipboard, lalu ditempel) |
 | Ctrl+Shift+K | Title Case (kata kecil seperti "and", "of" tetap kecil; kata pertama selalu kapital) |
 | Ctrl+Shift+8 / 9 | spasi → `_` / `_` → spasi |

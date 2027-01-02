@@ -338,6 +338,12 @@ keys = "Ctrl+Alt+P"
 name = "Find actions (picker)"
 action = { type = "picker" }
 
+# Standalone function key — F1-F24 may be used without modifiers:
+[[hotkey]]
+keys = "F9"
+name = "Find actions (picker, F9)"
+action = { type = "picker" }
+
 [[hotkey]]
 keys = "Ctrl+Shift+U"
 name = "Uppercase (from clipboard)"
@@ -435,6 +441,12 @@ pub const DEFAULT_HOTKEYS_TOML_ID: &str = r##"# Abdi - hotkeys.toml
 [[hotkey]]
 keys = "Ctrl+Alt+P"
 name = "Cari aksi (picker)"
+action = { type = "picker" }
+
+# Tombol fungsi mandiri — F1-F24 boleh tanpa modifier:
+[[hotkey]]
+keys = "F9"
+name = "Cari aksi (picker, F9)"
 action = { type = "picker" }
 
 [[hotkey]]
@@ -536,6 +548,12 @@ keys = "Ctrl+Alt+P"
 name = "查找操作 (picker)"
 action = { type = "picker" }
 
+# 独立功能键 — F1-F24 可不加修饰键：
+[[hotkey]]
+keys = "F9"
+name = "查找操作 (picker, F9)"
+action = { type = "picker" }
+
 [[hotkey]]
 keys = "Ctrl+Shift+U"
 name = "全部大写 (来自剪贴板)"
@@ -625,7 +643,7 @@ mod tests {
     fn default_config_all_languages_are_valid_and_complete() {
         for lang in [Lang::En, Lang::Id, Lang::Zh] {
             let f = HotkeysFile::parse(default_hotkeys_toml(lang)).expect("default harus valid");
-            assert_eq!(f.hotkeys.len(), 16);
+            assert_eq!(f.hotkeys.len(), 17);
             assert!(f.hotkeys.iter().all(|h| h.enabled));
             assert!(f.hotkeys.iter().all(|h| h.name.is_some()));
             assert!(f.hotkeys.iter().any(|h| h.action == Action::Picker));
