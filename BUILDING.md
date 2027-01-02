@@ -37,8 +37,10 @@ abdi/
 ├─ Cargo.toml          # workspace: edition 2021, profile.release (thin LTO, strip, panic=abort)
 ├─ crates/core/        # abdi-core : logika murni lintas-platform (transform teks, tanggal,
 │                      #   variabel, parser hotkey, config) — tanpa I/O Windows
-└─ crates/agent/       # abdi-agent: biner `abdi.exe` (tray, hotkey, clipboard, SendInput)
-                       #   dependensi Windows-only: tray-icon, global-hotkey, arboard, windows-sys
+├─ crates/agent/       # abdi-agent: biner `abdi.exe` (tray, hotkey, clipboard, SendInput)
+│                      #   dependensi Windows-only: tray-icon, global-hotkey, arboard, windows-sys
+└─ crates/plugin-contoh/  # abdi-plugin-contoh: plugin eksternal contoh (data baterai untuk
+                          #   widget + aksi detail; JSON-lines via stdio) — ikut `cargo build`
 ```
 
 `core` disengaja murni agar bisa diuji cepat tanpa jendela/registry; semua
@@ -149,7 +151,7 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Abdi /t REG_SZ /
 Abdi adalah satu file exe tanpa installer dan tanpa dependensi runtime tambahan:
 
 1. Salin `D:\cargo-target\abdi\release\abdi.exe` ke mesin/lokasi tujuan.
-2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (17 hotkey sesuai bahasa pilihan).
+2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (16 hotkey sesuai bahasa pilihan).
 3. Sesuaikan `hotkeys.toml` dan `snippets.toml` (impor combo aplikasi text expander lain bila ada:
    `import-combos "<folder-data-aplikasi-asal>\comboList.json" -o "%APPDATA%\abdi\snippets.toml"`), lalu pilih
    "Jalankan saat login" dari tray.

@@ -52,10 +52,14 @@ impl Action {
                 None => t.label_clipboard.trim_end().to_string(),
             },
             Action::Run { program, args, .. } => {
-                let nama = std::path::Path::new(program)
-                    .file_name()
-                    .map(|f| f.to_string_lossy().into_owned())
-                    .unwrap_or_else(|| program.clone());
+                // Nama program = bagian setelah pemisah terakhir `\` atau `/`.
+                // `Path::file_name` hanya mengenali pemisah OS yang sedang berjalan,
+                // padahal `hotkeys.toml` lazimnya memuat jalur Windows.
+                let nama = program
+                    .rsplit(|c| c == '\\' || c == '/')
+                    .find(|s| !s.is_empty())
+                    .unwrap_or(program)
+                    .to_string();
                 match args.first() {
                     Some(a) => fill(t.label_run_arg, &[&nama, &ringkas(a, 24)]),
                     None => fill(t.label_run, &[&nama]),
@@ -378,15 +382,8 @@ action = { type = "clipboard_transform", pipeline = [ { step = "snake" } ] }
 
 [[hotkey]]
 keys = "Ctrl+Shift+P"
-name = "Space to underscore, keep case"
-action = { type = "clipboard_transform", pipeline = [ { step = "replace", from = " ", to = "_" } ] }
-
-[[hotkey]]
-keys = "Ctrl+Shift+7"
-name = "Strip project path prefix"
-action = { type = "clipboard_transform", pipeline = [
-  { step = "remove", text = 'D:\Proyek\contoh\' },
-] }
+name = "Pascal Case"
+action = { type = "clipboard_transform", pipeline = [ { step = "pascal" } ] }
 
 [[hotkey]]
 keys = "Ctrl+Shift+D"
@@ -483,15 +480,8 @@ action = { type = "clipboard_transform", pipeline = [ { step = "snake" } ] }
 
 [[hotkey]]
 keys = "Ctrl+Shift+P"
-name = "Spasi jadi underscore, huruf tetap"
-action = { type = "clipboard_transform", pipeline = [ { step = "replace", from = " ", to = "_" } ] }
-
-[[hotkey]]
-keys = "Ctrl+Shift+7"
-name = "Buang prefix path proyek"
-action = { type = "clipboard_transform", pipeline = [
-  { step = "remove", text = 'D:\Proyek\contoh\' },
-] }
+name = "Pascal Case (huruf kapital tiap kata)"
+action = { type = "clipboard_transform", pipeline = [ { step = "pascal" } ] }
 
 [[hotkey]]
 keys = "Ctrl+Shift+D"
@@ -588,15 +578,8 @@ action = { type = "clipboard_transform", pipeline = [ { step = "snake" } ] }
 
 [[hotkey]]
 keys = "Ctrl+Shift+P"
-name = "空格转下划线，保留大小写"
-action = { type = "clipboard_transform", pipeline = [ { step = "replace", from = " ", to = "_" } ] }
-
-[[hotkey]]
-keys = "Ctrl+Shift+7"
-name = "去除项目路径前缀"
-action = { type = "clipboard_transform", pipeline = [
-  { step = "remove", text = 'D:\Proyek\contoh\' },
-] }
+name = "大驼峰命名 (Pascal)"
+action = { type = "clipboard_transform", pipeline = [ { step = "pascal" } ] }
 
 [[hotkey]]
 keys = "Ctrl+Shift+D"
@@ -643,7 +626,7 @@ mod tests {
     fn default_config_all_languages_are_valid_and_complete() {
         for lang in [Lang::En, Lang::Id, Lang::Zh] {
             let f = HotkeysFile::parse(default_hotkeys_toml(lang)).expect("default harus valid");
-            assert_eq!(f.hotkeys.len(), 17);
+            assert_eq!(f.hotkeys.len(), 16);
             assert!(f.hotkeys.iter().all(|h| h.enabled));
             assert!(f.hotkeys.iter().all(|h| h.name.is_some()));
             assert!(f.hotkeys.iter().any(|h| h.action == Action::Picker));
@@ -667,11 +650,7 @@ mod tests {
         assert_eq!(run("Ctrl+Shift+8", "a b c"), "a_b_c");
         assert_eq!(run("Ctrl+Shift+9", "a_b_c"), "a b c");
         assert_eq!(run("Ctrl+Shift+S", "Hello World"), "hello_world");
-        assert_eq!(run("Ctrl+Shift+P", "Hello World"), "Hello_World");
-        assert_eq!(
-            run("Ctrl+Shift+7", r"D:\Proyek\contoh\src\main.rs"),
-            r"src\main.rs"
-        );
+        assert_eq!(run("Ctrl+Shift+P", "hello big world"), "HelloBigWorld");
     }
 
     #[test]
@@ -839,6 +818,19 @@ action = { type = "clipboard_transform", pipeline = [ { step = "regex", pattern 
             "输入: \"Catatan …:\""
         );
         assert_eq!(Action::About.derived_label(Lang::En), "About Abdi");
+    }
+
+    #[test]
+    fn run_label_recognizes_windows_and_posix_separators() {
+        let label = |program: &str| {
+            Action::Run { program: program.into(), args: vec![], admin: false }
+                .derived_label(Lang::En)
+        };
+        assert_eq!(label(r"D:\Proyek\contoh\alat.exe"), "run: alat.exe");
+        assert_eq!(label("/opt/alat/bin/alat.exe"), "run: alat.exe");
+        assert_eq!(label("alat.exe"), "run: alat.exe");
+        // Pemisah di akhir jalur tidak menghasilkan nama kosong.
+        assert_eq!(label(r"D:\Proyek\contoh\"), "run: contoh");
     }
 
     #[test]

@@ -4,6 +4,31 @@ Semua perubahan penting pada Abdi didokumentasikan di berkas ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/);
 penomoran versi mengikuti [SemVer](https://semver.org/lang/id/).
 
+## [0.4.4] – 2027-01-02
+
+### Keamanan
+- Fixture uji migrasi diganti seluruhnya dengan data rekaan (email contoh, jalur
+  `D:\Proyek\contoh\…`, teks generik); tidak ada lagi data pribadi di repositori.
+
+### Dihapus
+- Hotkey bawaan `Ctrl+Shift+7` (buang prefix jalur proyek) dikeluarkan dari ketiga templat
+  bahasa: jalur spesifik satu komputer bukan tempatnya di aplikasi generik. Bawaan kini
+  16 hotkey; pengguna yang memerlukannya bisa menambahkan sendiri di `hotkeys.toml`.
+
+### Diperbaiki
+- Label turunan aksi `run` kini mengenali pemisah jalur `\` maupun `/` di semua OS —
+  sebelumnya di Linux/macOS label memuat jalur utuh karena `Path::file_name` hanya
+  mengenali pemisah OS yang berjalan.
+
+### Diubah
+- Hotkey bawaan `Ctrl+Shift+P` — sebelumnya duplikat persis dari `Ctrl+Shift+8`
+  (spasi → underscore; label "keep case" menyesatkan karena `replace` tidak mengubah
+  huruf) — diganti menjadi aksi **Pascal Case**, melengkapi `Ctrl+Shift+S` (snake_case).
+- Dokumentasi: contoh hotkey README tidak lagi memakai kombinasi yang bentrok dengan
+  bawaan (`Ctrl+Alt+T` dipakai stopwatch → contoh kini `Ctrl+Alt+N`), butir peta jalan
+  picker dipisah dari rencana yang belum ada (per-app exclude, UI editor, mode admin),
+  dan struktur workspace di BUILDING kini mencantumkan `crates/plugin-contoh`.
+
 ## [0.4.3] – 2027-01-02
 
 ### Ditambah

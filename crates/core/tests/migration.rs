@@ -1,12 +1,13 @@
-//! Uji migrasi memakai berkas ekspor combo JSON ASLI milik pengguna (fixture)
-//! agar hasil ekspansi 0.2.0 terjamin identik dengan aplikasi sumbernya.
+//! Uji migrasi memakai fixture combo JSON rekaan (bukan data pengguna asli) dengan
+//! karakter kasus uji yang sama: karakter non-ASCII, tanda kutip, backslash jalur
+//! Windows, dan grup — agar cakupan pemeriksaannya tetap identik.
 
 use abdi_core::{combos, snippet::match_at_end, SnippetsFile};
 
 const COMBOLIST: &str = include_str!("fixtures/comboList.json");
 
 #[test]
-fn imports_all_twelve_live_combos() {
+fn imports_all_twelve_fictional_combos() {
     let (snips, skipped) = combos::import(COMBOLIST).unwrap();
     assert_eq!(snips.len(), 12, "semua combo harus terimpor");
     assert_eq!(skipped, 0);
@@ -27,9 +28,9 @@ fn spot_check_keywords_and_texts() {
     assert_eq!(find(":arg~").text, "user@example.com");
     assert_eq!(
         find(":p03f~").text,
-        r#""D:\Proyek\contoh\paper\Manuscripts\Paper03\paper03_draf_versi1.pdf""#
+        r#""D:\Proyek\contoh\Paper03\paper03_draf_versi1.pdf""#
     );
-    assert_eq!(find(":prm~").text.len(), 357);
+    assert_eq!(find(":prm~").text.len(), 279);
 }
 
 #[test]

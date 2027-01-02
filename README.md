@@ -5,7 +5,7 @@ Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust; pengembangan b
 **Beeftext** — seluruh logikanya ditulis ulang dari nol dengan Rust, tanpa kode maupun
 dependensi dari aplikasi tersebut.
 
-Status: **0.4.3** — hotkey global (F1–F24 boleh tanpa modifier), transformasi clipboard,
+Status: **0.4.4** — hotkey global (F1–F24 boleh tanpa modifier), transformasi clipboard,
 penyisipan teks bervariabel, text expander (snippet), tombol panik Esc×5, monitor kecepatan
 jaringan (widget, riwayat, grafik trend), aksi `run` program eksternal, picker cari aksi
 (Ctrl+Alt+P), stopwatch timer + toast, plugin eksternal (`plugins.toml`), **dialog
@@ -37,7 +37,7 @@ Target build diarahkan ke luar folder mirror Google Drive lewat `.cargo/config.t
 (`target-dir = "D:/cargo-target/abdi"`); lihat [BUILDING.md](BUILDING.md).
 
 Saat pertama dijalankan, Abdi membuat `%APPDATA%\abdi\abdi.toml` (pengaturan umum: bahasa UI,
-bawaan Inggris), `%APPDATA%\abdi\hotkeys.toml` berisi 17 hotkey (termasuk picker) sesuai bahasa
+bawaan Inggris), `%APPDATA%\abdi\hotkeys.toml` berisi 16 hotkey (termasuk picker) sesuai bahasa
 yang dipilih, `%APPDATA%\abdi\snippets.toml` (text expander, kosong), dan
 `%APPDATA%\abdi\netmon.toml` (monitor kecepatan jaringan). Riwayat kecepatan ada di
 `%LOCALAPPDATA%\abdi\netmon\`, log di `%LOCALAPPDATA%\abdi\logs\`.
@@ -74,8 +74,7 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 | Ctrl+Shift+K | Title Case (kata kecil seperti "and", "of" tetap kecil; kata pertama selalu kapital) |
 | Ctrl+Shift+8 / 9 | spasi → `_` / `_` → spasi |
 | Ctrl+Shift+S | `snake_case` |
-| Ctrl+Shift+P | `spasi → underscore` |
-| Ctrl+Shift+7 | buang prefix path proyek (`D:\Proyek\contoh\`) |
+| Ctrl+Shift+P | Pascal Case — `hello big world` → `HelloBigWorld` |
 | Ctrl+Shift+D / E / A | `2026-10-29` / `20261029` / `2026-10-29 14:30` |
 | Ctrl+Shift+C | `Code 2026-10-29` |
 | Ctrl+Shift+0 | Tentang Abdi |
@@ -291,7 +290,7 @@ action = { type = "clipboard_transform", paste = true, pipeline = [
 ] }
 
 [[hotkey]]
-keys = "Ctrl+Alt+T"
+keys = "Ctrl+Alt+N"
 action = { type = "insert", text = "Catatan #{date:dd MMMM yyyy}: " }
 
 [[hotkey]]
@@ -304,6 +303,8 @@ action = { type = "run", program = 'C:\Alat\alat.cmd', args = ["--cepat"] }
 * Token tanggal: `yyyy yy MMMM MMM MM M dddd ddd dd d HH H hh h mm m ss s tt`; literal diapit `'...'`.
 * Hotkey wajib memakai minimal Ctrl, Alt, atau Win — kecuali tombol fungsi **F1–F24**
   yang boleh berdiri sendiri tanpa modifier (mis. `keys = "F6"`).
+* Pilih kombinasi yang belum dipakai hotkey bawaan (tabel di atas) — mis. `Ctrl+Alt+T`
+  sudah terpakai stopwatch; bila dua program mendaftarkan kombinasi sama, salah satunya gagal.
 * `name = "…"` (opsional) memberi label yang tampil di picker; tanpa itu label diturunkan dari aksi.
 * Aksi `run` menjalankan program seperti Win+R (`.exe`, `.cmd`/`.bat`, dokumen terasosiasi,
   pintasan `.lnk`); `admin = true` meminta elevasi (UAC). Alat yang spesifik ke satu komputer
@@ -323,5 +324,6 @@ action = { type = "run", program = 'C:\Alat\alat.cmd', args = ["--cepat"] }
 1. ✅ MVP-A: hotkey, transformasi clipboard, variabel, tray, autostart
 2. ✅ Text expander (hook keyboard, matcher, importer combo)
 3. ✅ Monitor kecepatan jaringan: widget, riwayat CSV per menit, grafik trend
-4. Modul `fsmon`: `notify` + log terenkripsi (X25519 + XChaCha20-Poly1305, kunci dibuka dengan password) + viewer
-5. ✅ Picker cari-aksi; per-app exclude, UI editor, mode admin opsional (USN Journal, ETW)
+4. ✅ Picker cari-aksi
+5. Modul `fsmon`: `notify` + log terenkripsi (X25519 + XChaCha20-Poly1305, kunci dibuka dengan password) + viewer
+6. Per-app exclude untuk hotkey, UI editor, mode admin opsional (USN Journal, ETW)
