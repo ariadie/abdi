@@ -1,7 +1,9 @@
 # Abdi
 
 Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust; pengembangan berikutnya:
-**monitor file/folder dengan log terenkripsi**.
+**monitor file/folder dengan log terenkripsi**. Terinspirasi oleh **AutoHotkey** dan
+**Beeftext** — seluruh logikanya ditulis ulang dari nol dengan Rust, tanpa kode maupun
+dependensi dari aplikasi tersebut.
 
 Status: **0.4.3** — hotkey global (F1–F24 boleh tanpa modifier), transformasi clipboard,
 penyisipan teks bervariabel, text expander (snippet), tombol panik Esc×5, monitor kecepatan
