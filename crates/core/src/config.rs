@@ -232,6 +232,80 @@ pub const DEFAULT_ABDI_TOML: &str = r##"# Abdi - abdi.toml
 lang = "en"
 "##;
 
+/// Ganti nilai kunci dalam teks TOML tanpa menyentuh komentar maupun kunci lain.
+/// Kunci dicari sebagai baris `kunci = ...`; galat bila barisnya tidak ada atau
+/// muncul lebih dari satu kali (ambigu). Dipakai dialog Pengaturan agar menulis
+/// config tidak menghapus komentar yang disunting pengguna.
+pub fn patch_toml_keys(src: &str, updates: &[(&str, &str)]) -> Result<String> {
+    let mut out = src.to_string();
+    for (key, val) in updates {
+        // (mulai, akhir baris, komentar trailing yang harus dipertahankan)
+        let mut span: Option<(usize, usize, String)> = None;
+        let mut count = 0usize;
+        let bytes = out.as_bytes();
+        let mut line_start = 0usize;
+        let mut i = 0usize;
+        while i <= bytes.len() {
+            if i == bytes.len() || bytes[i] == b'\n' {
+                let line = &out[line_start..i];
+                let t = line.trim_start();
+                if t.starts_with(key) {
+                    let rest = &t[key.len()..];
+                    if rest.trim_start().starts_with('=') {
+                        count += 1;
+                        // Simpan komentar di belakang nilai (`kunci = nilai # catatan`);
+                        // '#' DI DALAM string (mis. warna "#3B82F6") bukan komentar.
+                        let suffix = match line.find('=') {
+                            Some(eq) => {
+                                let vp = &line[eq + 1..];
+                                let mut in_str = false;
+                                let mut esc = false;
+                                let mut sharp = None;
+                                for (j, c) in vp.char_indices() {
+                                    if esc {
+                                        esc = false;
+                                    } else if in_str && c == '\\' {
+                                        esc = true;
+                                    } else if c == '"' {
+                                        in_str = !in_str;
+                                    } else if c == '#' && !in_str {
+                                        sharp = Some(j);
+                                        break;
+                                    }
+                                }
+                                match sharp {
+                                    Some(mut j) => {
+                                        // sertakan spasi sebelum '#' agar hasil rapi
+                                        let vb = vp.as_bytes();
+                                        while j > 0 && (vb[j - 1] == b' ' || vb[j - 1] == b'\t') {
+                                            j -= 1;
+                                        }
+                                        vp[j..].to_string()
+                                    }
+                                    None => String::new(),
+                                }
+                            }
+                            None => String::new(),
+                        };
+                        span = Some((line_start, i, suffix));
+                    }
+                }
+                line_start = i + 1;
+            }
+            i += 1;
+        }
+        if count != 1 {
+            return Err(Error::Config(format!(
+                "kunci `{key}` tidak ditemukan atau muncul {count} kali"
+            )));
+        }
+        let (s, e, suffix) = span.expect("count == 1 berarti span terisi");
+        let new_line = format!("{key} = {val}{suffix}");
+        out.replace_range(s..e, &new_line);
+    }
+    Ok(out)
+}
+
 // ---------------------------------------------------------------------------
 // Isi awal hotkeys.toml — tiga bahasa (EN bawaan, ID & ZH opsional)
 // ---------------------------------------------------------------------------
@@ -759,6 +833,25 @@ action = { type = "clipboard_transform", pipeline = [ { step = "regex", pattern 
         };
         assert_eq!(hk.display_name(Lang::En), "About Abdi");
         assert_eq!(hk.display_name(Lang::Id), "Tentang Abdi");
+    }
+
+    #[test]
+    fn patch_toml_keys_replaces_and_preserves_comments() {
+        let src = "# komentar\nlang = \"en\"\ninterval_ms = 1000 # komentar inline\n";
+        let out = patch_toml_keys(src, &[("lang", "\"zh\""), ("interval_ms", "2000")]).unwrap();
+        assert!(out.contains("lang = \"zh\""));
+        assert_eq!(out.lines().nth(2), Some("interval_ms = 2000 # komentar inline"));
+        assert!(out.contains("# komentar"));
+        // kunci tidak ada → galat
+        assert!(patch_toml_keys(src, &[("tidak_ada", "1")]).is_err());
+        // kunci ganda → galat
+        assert!(patch_toml_keys("a = 1\na = 2\n", &[("a", "3")]).is_err());
+        // kunci dengan awalan sama tidak dianggap cocok (interval vs interval_ms)
+        assert!(patch_toml_keys(src, &[("interval", "5")]).is_err());
+        // '#' di dalam string bukan komentar
+        let warna = "download_color = \"#3B82F6\" # biru\n";
+        let out2 = patch_toml_keys(warna, &[("download_color", "\"#111111\"")]).unwrap();
+        assert_eq!(out2, "download_color = \"#111111\" # biru\n");
     }
 
     #[test]

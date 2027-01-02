@@ -97,7 +97,7 @@ cargo build --release
 ## Menguji
 
 ```powershell
-cargo test -p abdi-core   # tes logika inti (72 tes; cepat, tanpa UI)
+cargo test -p abdi-core   # tes logika inti (73 tes; cepat, tanpa UI)
 cargo test                # seluruh workspace (+4 tes di agent; 1 diabaikan)
 ```
 

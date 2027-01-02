@@ -4,6 +4,24 @@ Semua perubahan penting pada Abdi didokumentasikan di berkas ini.
 Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/);
 penomoran versi mengikuti [SemVer](https://semver.org/lang/id/).
 
+## [0.4.3] – 2027-01-02
+
+### Ditambah
+- **Dialog Pengaturan** (menu tray → "Pengaturan…"): bahasa UI (en/id/zh), widget kecepatan
+  (tampilkan, unggah di atas, sparkline, ukuran font, opasitas), monitor jaringan (rekam
+  riwayat, interval sampel, retensi, satuan bits/bytes), serta pintasan membuka
+  `hotkeys.toml` dan `snippets.toml` di Notepad. Validasi rentang inline; galat → dialog
+  berbahasa aktif, file tidak ditulis. Desain: `docs/desain-0.4.3-settings.md`.
+- Menu tray **"Mulai ulang"**: restart sekali klik — instans baru menunggu instans lama
+  melepas singleton (maks ~4 detik) sehingga tidak pernah muncul "Abdi sudah berjalan".
+- Dialog **Tentang Abdi** kini mencantumkan pemelihara: ariadie (github.com/ariadie).
+- `patch_toml_keys` di core: penulisan config presisi per baris — komentar pengguna dan
+  kunci yang tidak dikelola dialog tetap utuh; kunci tidak ada/ambigu → galat, bukan ditulis.
+
+### Diubah
+- Urutan muat-ulang penuh diekstrak menjadi `reload_all()` dan kini dipakai bersama oleh
+  menu "Muat ulang konfigurasi" dan tombol Terapkan dialog Pengaturan.
+
 ## [0.4.2] – 2027-01-02
 
 ### Ditambah

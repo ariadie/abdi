@@ -4,7 +4,7 @@ version = 4
 
 [[package]]
 name = "abdi-agent"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "abdi-core",
  "anyhow",
@@ -25,7 +25,7 @@ dependencies = [
 
 [[package]]
 name = "abdi-core"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "chrono",
  "regex",
@@ -37,7 +37,7 @@ dependencies = [
 
 [[package]]
 name = "abdi-plugin-contoh"
-version = "0.4.2"
+version = "0.4.3"
 dependencies = [
  "abdi-core",
  "serde_json",

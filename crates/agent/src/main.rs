@@ -32,6 +32,8 @@ mod picker;
 #[cfg(windows)]
 mod plugins;
 #[cfg(windows)]
+mod settings;
+#[cfg(windows)]
 mod sys;
 #[cfg(windows)]
 mod timer;

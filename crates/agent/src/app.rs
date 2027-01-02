@@ -5,8 +5,8 @@
 //! agar loop tidak tertahan.
 
 use crate::{
-    actions, chart, expander, lang, logging, net, netstore, paths, picker, plugins, sys, toast,
-    widget,
+    actions, chart, expander, lang, logging, net, netstore, paths, picker, plugins, settings, sys,
+    toast, widget,
 };
 use abdi_core::lang::fill;
 use abdi_core::netmon::{fmt_speed_unit, patch_enabled};
@@ -43,11 +43,22 @@ pub fn run() -> anyhow::Result<()> {
         );
     }
 
-    let Some(_single) = sys::SingleInstance::acquire(MUTEX_NAME) else {
+    let mut single = sys::SingleInstance::acquire(MUTEX_NAME);
+    if single.is_none() && std::env::var("ABDI_RESTART").is_ok() {
+        // Restart dari menu tray: instans lama masih menutup (flush CSV, dll.) —
+        // tunggu mutex dilepas, maksimal ~4 detik.
+        for _ in 0..20 {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            single = sys::SingleInstance::acquire(MUTEX_NAME);
+            if single.is_some() {
+                break;
+            }
+        }
+    }
+    let Some(_single) = single else {
         sys::message_box(APP_NAME, "Abdi sudah berjalan (lihat ikon di area tray).");
         return Ok(());
     };
-
     // ---- bahasa UI (abdi.toml) — sebelum semua teks dibangun -----------------
     let abdi_cfg = load_abdi_config();
     lang::init(abdi_cfg.lang);
@@ -94,6 +105,7 @@ pub fn run() -> anyhow::Result<()> {
     let t = lang::t();
     let item_pause = CheckMenuItem::new(t.menu_pause, true, false, None);
     let item_picker = MenuItem::new(t.menu_picker, true, None);
+    let item_settings = MenuItem::new(t.menu_settings, true, None);
     let item_expander = CheckMenuItem::new(t.menu_expander, true, expander::is_enabled(), None);
     let item_reload = MenuItem::new(t.menu_reload, true, None);
     let item_record = CheckMenuItem::new(t.menu_record, true, net_cfg.enabled, None);
@@ -105,13 +117,13 @@ pub fn run() -> anyhow::Result<()> {
     let item_autostart =
         CheckMenuItem::new(t.menu_autostart, true, sys::autostart_enabled(AUTOSTART_VALUE), None);
     let item_about = MenuItem::new(t.menu_about, true, None);
+    let item_restart = MenuItem::new(t.menu_restart, true, None);
     let item_quit = MenuItem::new(t.menu_quit, true, None);
 
     let menu = Menu::new();
     menu.append_items(&[
         &item_pause,
         &item_picker,
-        &item_reload,
         &item_expander,
         &PredefinedMenuItem::separator(),
         &item_record,
@@ -119,9 +131,13 @@ pub fn run() -> anyhow::Result<()> {
         &item_graph,
         &item_netfolder,
         &PredefinedMenuItem::separator(),
+        &item_settings,
+        &item_reload,
         &item_edit,
         &item_folder,
+        &PredefinedMenuItem::separator(),
         &item_autostart,
+        &item_restart,
         &PredefinedMenuItem::separator(),
         &item_about,
         &item_quit,
@@ -159,6 +175,10 @@ pub fn run() -> anyhow::Result<()> {
     }
 
     // ---- loop ----------------------------------------------------------------
+    // Flag dev: buka dialog Pengaturan langsung saat start (untuk pengujian UI).
+    if std::env::args().any(|a| a == "--settings") {
+        settings::open();
+    }
     let mut quit = false;
     let mut last_tip = Instant::now() - Duration::from_secs(5);
     while !quit && sys::pump_messages(50) {
@@ -173,6 +193,9 @@ pub fn run() -> anyhow::Result<()> {
             widget_visible = false;
             item_widget.set_checked(false);
             save_widget_visible(false);
+        }
+        if settings::take_apply_request() {
+            reload_all(&mut hk, &mut net_cfg, &shared, &mut sampler, widget_hwnd, &item_record);
         }
 
         // Tooltip tray: kecepatan saat ini (diperbarui tiap 2 detik).
@@ -199,58 +222,10 @@ pub fn run() -> anyhow::Result<()> {
                 tracing::info!("hotkey {}", if hk.paused { "dijeda" } else { "dilanjutkan" });
             } else if id == item_picker.id() {
                 picker::toggle();
+            } else if id == item_settings.id() {
+                settings::open();
             } else if id == item_reload.id() {
-                match read_config() {
-                    Ok(cfg) => {
-                        hk.config = cfg;
-                        let failures = hk.apply();
-                        tracing::info!("konfigurasi dimuat ulang ({} hotkey aktif)", hk.registered.len());
-                        if failures.is_empty() {
-                            notify(APP_NAME, &fill(lang::t().reload_ok, &[&hk.registered.len().to_string()]));
-                        } else {
-                            report_failures(failures);
-                        }
-                    }
-                    Err(e) => {
-                        tracing::error!("{e}");
-                        let t = lang::t();
-                        notify(t.err_cfg_title, &format!("{e}\n\n{}", t.cfg_kept_note));
-                    }
-                }
-                load_snippets();
-                // Muat ulang netmon.toml: rekam ulang sampler (flush menit berjalan) + widget.
-                match NetmonConfig::load(&paths::netmon_config_file()) {
-                    Ok(c) => {
-                        net_cfg = c;
-                        shared.recording.store(net_cfg.enabled, Ordering::Release);
-                        item_record.set_checked(net_cfg.enabled);
-                        shared.stop.store(true, Ordering::Release);
-                        if let Some(j) = sampler.take() {
-                            let _ = j.join();
-                        }
-                        shared.stop.store(false, Ordering::Release);
-                        sampler = Some(start_sampler(&shared, &net_cfg));
-                        if let Some(h) = widget_hwnd {
-                            widget::update_config(h, &net_cfg);
-                        }
-                        tracing::info!(
-                            "netmon: konfigurasi dimuat ulang (interval {} ms, retensi {} hari, rekam {})",
-                            net_cfg.interval_ms,
-                            net_cfg.retention_days,
-                            net_cfg.enabled
-                        );
-                    }
-                    Err(e) => {
-                        tracing::error!("netmon.toml: {e}");
-                        let t = lang::t();
-                        notify(t.netmon_err_title, &format!("{e}\n\n{}", t.netmon_kept_note));
-                    }
-                }
-
-                // Muat ulang plugins.toml: matikan proses lama, jalankan daftar
-                // baru, lalu bangun ulang picker (aksi plugin bisa berubah).
-                plugins::reload();
-                report_failures(hk.apply());
+                reload_all(&mut hk, &mut net_cfg, &shared, &mut sampler, widget_hwnd, &item_record);
             } else if id == item_record.id() {
                 let want = !net_cfg.enabled;
                 net_cfg.enabled = want;
@@ -293,6 +268,14 @@ pub fn run() -> anyhow::Result<()> {
             } else if id == item_expander.id() {
                 expander::set_enabled(!expander::is_enabled());
                 item_expander.set_checked(expander::is_enabled());
+            } else if id == item_restart.id() {
+                tracing::info!("restart diminta dari menu tray");
+                let exe =
+                    std::env::current_exe().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+                // Instans baru menunggu singleton dilepas (ABDI_RESTART), lalu proses
+                // ini menutup dengan bersih (flush CSV, stop plugin, unhook).
+                let _ = std::process::Command::new(&exe).env("ABDI_RESTART", "1").spawn();
+                quit = true;
             } else if id == item_about.id() {
                 actions::dispatch(Action::About);
             }
@@ -335,6 +318,69 @@ fn load_netmon_config() -> NetmonConfig {
             NetmonConfig::default()
         }
     }
+}
+
+/// Urutan muat-ulang penuh — dipakai menu "Muat ulang konfigurasi" dan tombol
+/// Terapkan di dialog Pengaturan (lewat `settings::take_apply_request`).
+fn reload_all(
+    hk: &mut Hotkeys,
+    net_cfg: &mut NetmonConfig,
+    shared: &Arc<net::NetShared>,
+    sampler: &mut Option<std::thread::JoinHandle<()>>,
+    widget_hwnd: Option<HWND>,
+    item_record: &CheckMenuItem,
+) {
+    match read_config() {
+        Ok(cfg) => {
+            hk.config = cfg;
+            let failures = hk.apply();
+            tracing::info!("konfigurasi dimuat ulang ({} hotkey aktif)", hk.registered.len());
+            if failures.is_empty() {
+                notify(APP_NAME, &fill(lang::t().reload_ok, &[&hk.registered.len().to_string()]));
+            } else {
+                report_failures(failures);
+            }
+        }
+        Err(e) => {
+            tracing::error!("{e}");
+            let t = lang::t();
+            notify(t.err_cfg_title, &format!("{e}\n\n{}", t.cfg_kept_note));
+        }
+    }
+    load_snippets();
+    // Muat ulang netmon.toml: rekam ulang sampler (flush menit berjalan) + widget.
+    match NetmonConfig::load(&paths::netmon_config_file()) {
+        Ok(c) => {
+            *net_cfg = c;
+            shared.recording.store(net_cfg.enabled, Ordering::Release);
+            item_record.set_checked(net_cfg.enabled);
+            shared.stop.store(true, Ordering::Release);
+            if let Some(j) = sampler.take() {
+                let _ = j.join();
+            }
+            shared.stop.store(false, Ordering::Release);
+            *sampler = Some(start_sampler(shared, net_cfg));
+            if let Some(h) = widget_hwnd {
+                widget::update_config(h, net_cfg);
+            }
+            tracing::info!(
+                "netmon: konfigurasi dimuat ulang (interval {} ms, retensi {} hari, rekam {})",
+                net_cfg.interval_ms,
+                net_cfg.retention_days,
+                net_cfg.enabled
+            );
+        }
+        Err(e) => {
+            tracing::error!("netmon.toml: {e}");
+            let t = lang::t();
+            notify(t.netmon_err_title, &format!("{e}\n\n{}", t.netmon_kept_note));
+        }
+    }
+
+    // Muat ulang plugins.toml: matikan proses lama, jalankan daftar baru,
+    // lalu bangun ulang picker (aksi plugin bisa berubah).
+    plugins::reload();
+    report_failures(hk.apply());
 }
 
 /// Baca `abdi.toml`; file rusak → bawaan Inggris + pemberitahuan (teks

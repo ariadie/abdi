@@ -3,11 +3,12 @@
 Agen latar belakang (tray) untuk Windows 11, ditulis dengan Rust; pengembangan berikutnya:
 **monitor file/folder dengan log terenkripsi**.
 
-Status: **0.4.2** — hotkey global (F1–F24 boleh tanpa modifier), transformasi clipboard,
+Status: **0.4.3** — hotkey global (F1–F24 boleh tanpa modifier), transformasi clipboard,
 penyisipan teks bervariabel, text expander (snippet), tombol panik Esc×5, monitor kecepatan
 jaringan (widget, riwayat, grafik trend), aksi `run` program eksternal, picker cari aksi
-(Ctrl+Alt+P), stopwatch timer + toast, plugin eksternal (`plugins.toml`), bahasa UI
-Inggris/Indonesia/Tionghoa Sederhana (`abdi.toml`), tray, autostart.
+(Ctrl+Alt+P), stopwatch timer + toast, plugin eksternal (`plugins.toml`), **dialog
+Pengaturan** (bahasa, widget, monitor), bahasa UI Inggris/Indonesia/Tionghoa Sederhana
+(`abdi.toml`), tray, autostart.
 
 ## Isi workspace
 
@@ -48,15 +49,17 @@ Dua program tidak bisa mendaftarkan hotkey yang sama; Abdi akan menampilkan daft
 |---|---|
 | Jeda hotkey | melepas semua hotkey sementara (tombol kembali normal di semua aplikasi) |
 | Cari aksi… (Ctrl+Alt+P) | buka picker: daftar semua aksi, ketik untuk menyaring, Enter menjalankan |
-| Muat ulang konfigurasi | baca ulang `hotkeys.toml`, `snippets.toml`, **dan** `netmon.toml` (sampler jaringan dijalankan ulang); bila ada galat, konfigurasi lama tetap dipakai |
-| Edit hotkeys.toml | buka di Notepad |
-| Buka folder konfigurasi | buka `%APPDATA%\abdi` di Explorer |
-| Jalankan saat login | tulis/hapus `HKCU\...\Run` (tanpa hak admin) |
 | Ekspansi otomatis (snippet) | nyalakan/matikan text expander tanpa keluar dari program |
 | Rekam kecepatan jaringan | nyalakan/matikan perekaman riwayat kecepatan (menulis `enabled` di `netmon.toml`) |
 | Widget kecepatan jaringan | tampilkan/sembunyikan widget kecepatan di layar |
 | Grafik kecepatan jaringan… | buka jendela grafik trend unduh/unggah (1 jam … 30 hari atau rentang tanggal kustom) |
 | Buka folder riwayat kecepatan | buka `%LOCALAPPDATA%\abdi\netmon` di Explorer |
+| Pengaturan… | dialog pengaturan: bahasa UI, widget, monitor jaringan (menulis `abdi.toml` + `netmon.toml`) |
+| Muat ulang konfigurasi | baca ulang `hotkeys.toml`, `snippets.toml`, **dan** `netmon.toml` (sampler jaringan dijalankan ulang); bila ada galat, konfigurasi lama tetap dipakai |
+| Edit hotkeys.toml | buka di Notepad |
+| Buka folder konfigurasi | buka `%APPDATA%\abdi` di Explorer |
+| Jalankan saat login | tulis/hapus `HKCU\...\Run` (tanpa hak admin) |
+| Mulai ulang | restart aplikasi sekali klik (ganti bahasa UI, muat exe baru) |
 | Tentang Abdi / Keluar | |
 
 ## Hotkey bawaan
