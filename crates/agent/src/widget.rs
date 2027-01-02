@@ -10,6 +10,7 @@ use crate::gdi::{self, MemDc, UiFont};
 use crate::net::NetShared;
 use crate::netstore::{NetmonConfig, NetState};
 use crate::paths;
+use crate::plugins::{PluginRow, PluginShared};
 use abdi_core::netmon::fmt_speed_unit;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
@@ -53,6 +54,7 @@ pub fn take_hide_request() -> bool {
 
 struct WState {
     shared: Arc<NetShared>,
+    plugins: Arc<PluginShared>,
     cfg: NetmonConfig,
 }
 
@@ -87,19 +89,21 @@ fn ensure_class() {
     }
 }
 
-/// Ukuran widget sesuai isi: kotak penuh (dengan sparkline) atau hanya angka.
-fn desired_size(hwnd: HWND, cfg: &NetmonConfig) -> (i32, i32) {
+/// Ukuran widget sesuai isi: 2 baris kecepatan (+ sparkline) + baris plugin.
+fn desired_size(hwnd: HWND, cfg: &NetmonConfig, plugin_teks: &[String]) -> (i32, i32) {
     let s = gdi::scale_of(hwnd);
-    let h = gdi::px(BASE_H, s);
+    let font_px = (cfg.widget.font_size as f32 * 96.0 / 72.0 * s).round() as i32;
+    let row_h = gdi::px(font_px as f32 * 1.35, 1.0);
+    let h = gdi::px(BASE_H, s) + row_h * plugin_teks.len() as i32;
     if cfg.widget.sparkline {
         (gdi::px(BASE_W, s), h)
     } else {
-        (plain_width(cfg, s), h)
+        (plain_width(cfg, s, plugin_teks), h)
     }
 }
 
-/// Lebar minimum yang pas untuk dua baris angka (tanpa sparkline).
-fn plain_width(cfg: &NetmonConfig, s: f32) -> i32 {
+/// Lebar minimum yang pas untuk baris angka + baris plugin (tanpa sparkline).
+fn plain_width(cfg: &NetmonConfig, s: f32, plugin_teks: &[String]) -> i32 {
     let font_px = (cfg.widget.font_size as f32 * 96.0 / 72.0 * s).round() as i32;
     let font = UiFont::new(font_px, FW_NORMAL);
     let fallback = gdi::px(118.0, s);
@@ -108,19 +112,28 @@ fn plain_width(cfg: &NetmonConfig, s: f32) -> i32 {
         if dc.is_null() {
             return fallback;
         }
-        let w = gdi::text_width(dc, font.0, "↑ 888,8 Mbps")
+        let mut w = gdi::text_width(dc, font.0, "↑ 888,8 Mbps")
             .max(gdi::text_width(dc, font.0, "↓ 888,8 Mbps"));
+        for t in plugin_teks {
+            w = w.max(gdi::text_width(dc, font.0, t));
+        }
         ReleaseDC(std::ptr::null_mut(), dc);
         w + gdi::px(20.0, s)
     }
 }
 
 /// Buat jendela widget (belum ditampilkan). `state` menyimpan posisi terakhir.
-pub fn create(shared: Arc<NetShared>, cfg: &NetmonConfig, state: &NetState) -> anyhow::Result<HWND> {
+pub fn create(
+    shared: Arc<NetShared>,
+    plugins: Arc<PluginShared>,
+    cfg: &NetmonConfig,
+    state: &NetState,
+) -> anyhow::Result<HWND> {
     ensure_class();
     let class = gdi::wide(CLASS_NAME);
     let title = gdi::wide(crate::lang::t().widget_title);
-    let boxed = Box::new(WState { shared, cfg: cfg.clone() });
+    let teks_awal: Vec<String> = plugins.snapshot().iter().map(|r| r.text.clone()).collect();
+    let boxed = Box::new(WState { shared, plugins, cfg: cfg.clone() });
     let hwnd = unsafe {
         CreateWindowExW(
             WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED | WS_EX_NOACTIVATE,
@@ -142,7 +155,7 @@ pub fn create(shared: Arc<NetShared>, cfg: &NetmonConfig, state: &NetState) -> a
     }
 
     let s = gdi::scale_of(hwnd);
-    let (w, h) = desired_size(hwnd, cfg);
+    let (w, h) = desired_size(hwnd, cfg, &teks_awal);
     let (mut x, mut y) = match (state.widget_x, state.widget_y) {
         (Some(x), Some(y)) => (x, y),
         _ => {
@@ -180,10 +193,13 @@ pub fn update_config(hwnd: HWND, cfg: &NetmonConfig) {
         unsafe {
             let alpha = (cfg.widget.opacity.clamp(0.2, 1.0) * 255.0).round() as u8;
             SetLayeredWindowAttributes(hwnd, 0, alpha, LWA_ALPHA);
-            // Lebar mengikuti ada/tidaknya sparkline; posisi dipertahankan.
+            // Lebar mengikuti ada/tidaknya sparkline (baris plugin ikut dihitung);
+            // posisi dipertahankan.
             let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
             if GetWindowRect(hwnd, &mut rc) != 0 {
-                let (w, h) = desired_size(hwnd, cfg);
+                let teks: Vec<String> =
+                    st.plugins.snapshot().iter().map(|r| r.text.clone()).collect();
+                let (w, h) = desired_size(hwnd, cfg, &teks);
                 SetWindowPos(hwnd, std::ptr::null_mut(), rc.left, rc.top, w, h, SWP_NOZORDER);
             }
             InvalidateRect(hwnd, std::ptr::null(), 0);
@@ -210,6 +226,20 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: 
             0
         }
         WM_TIMER => {
+            // Tinggi widget mengikuti jumlah baris plugin; ubah ukuran bila berubah.
+            if let Some(st) = state_of(hwnd) {
+                let teks: Vec<String> =
+                    st.plugins.snapshot().iter().map(|r| r.text.clone()).collect();
+                let (w_baru, h_baru) = desired_size(hwnd, &st.cfg, &teks);
+                let mut rc = RECT { left: 0, top: 0, right: 0, bottom: 0 };
+                if GetWindowRect(hwnd, &mut rc) != 0
+                    && (rc.right - rc.left != w_baru || rc.bottom - rc.top != h_baru)
+                {
+                    unsafe {
+                        SetWindowPos(hwnd, std::ptr::null_mut(), rc.left, rc.top, w_baru, h_baru, SWP_NOZORDER);
+                    }
+                }
+            }
             InvalidateRect(hwnd, std::ptr::null(), 0);
             0
         }
@@ -316,6 +346,12 @@ unsafe fn paint(hwnd: HWND) {
         };
         gdi::text(dc, font.0, first.0, pad_x, y1, &first.1);
         gdi::text(dc, font.0, second.0, pad_x, y1 + row_h, &second.1);
+
+        // Baris plugin di bawah kecepatan (label+nilai; warna dari handshake plugin).
+        let prows: Vec<PluginRow> = st.plugins.snapshot();
+        for (i, row) in prows.iter().enumerate() {
+            gdi::text(dc, font.0, row.color, pad_x, y1 + row_h * (2 + i as i32), &row.text);
+        }
 
         if st.cfg.widget.sparkline {
             let hist = st.shared.history();

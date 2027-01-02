@@ -1,8 +1,7 @@
 //! Abdi: agen latar belakang (tray) untuk Windows 11.
 //!
-//! MVP-A: hotkey global + transformasi clipboard + penyisipan teks bervariabel
-//! (pengganti skrip AutoHotkey). Berikutnya: text expander (pengganti Beeftext)
-//! dan monitor file dengan log terenkripsi.
+//! MVP-A: hotkey global + transformasi clipboard + penyisipan teks bervariabel.
+//! Berikutnya: text expander dan monitor file dengan log terenkripsi.
 
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 #![cfg_attr(not(windows), allow(dead_code))]
@@ -31,7 +30,13 @@ mod panic;
 #[cfg(windows)]
 mod picker;
 #[cfg(windows)]
+mod plugins;
+#[cfg(windows)]
 mod sys;
+#[cfg(windows)]
+mod timer;
+#[cfg(windows)]
+mod toast;
 #[cfg(windows)]
 mod widget;
 

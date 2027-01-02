@@ -4,11 +4,11 @@ Status: **diimplementasikan di 0.3.0** · Rilis: **0.3.0**
 
 ## 1. Tujuan
 
-Abdi 0.3.0 mengambil alih tiga fungsi dasar **NetSpeedMeter Plus** (ZeroByte, Microsoft Store —
-terpasang di mesin ini sebagai `4789ZeroByte.NetSpeedMeter_6.0.2.0`, trial/pra-bayar):
+Abdi 0.3.0 mengambil alih tiga fungsi dasar aplikasi pemantau kecepatan jaringan pihak ketiga
+yang sebelumnya dipakai di mesin ini:
 
 1. **Menampilkan kecepatan saat ini** — unduh (download) dan unggah (upload) diperbarui tiap
-   detik, dalam **bit/s** bawaan (desimal: Kbps/Mbps/Gbps, seperti NetSpeedMeter) atau byte/s
+   detik, dalam **bit/s** bawaan (desimal: Kbps/Mbps/Gbps) atau byte/s
    opsional (`unit = "bytes"` → KB/s/MB/s, basis 1024). Nilai internal selalu byte.
 2. **Menyimpan data kecepatan** secara otomatis, hemat ruang, tahan crash, dengan retensi.
 3. **Menampilkan grafik trend** unduh/unggah untuk rentang waktu yang diminta
@@ -148,13 +148,13 @@ Dibuat otomatis saat pertama jalan (seperti `hotkeys.toml`/`snippets.toml`):
 enabled = true            # rekam riwayat kecepatan (widget & tooltip tetap hidup)
 interval_ms = 1000        # 500..5000
 retention_days = 90
-unit = "bits"             # "bits" (Mbps/Kbps, seperti NetSpeedMeter) | "bytes" (MB/s, KB/s)
+unit = "bits"             # "bits" (Mbps/Kbps) | "bytes" (MB/s, KB/s)
 adapters = "auto"         # "auto" | daftar alias: ["Wi-Fi"]
 exclude = "(?i)vpn|tailscale|zerotier|wintun|wireguard|tap|tun|hyper-v|vmware|virtualbox|loopback"
 
 [widget]
 show = true
-download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
+download_first = false    # false = unggah di atas, true = unduh di atas
 opacity = 0.92
 font_size = 9             # pt, mengikuti skala DPI Windows
 sparkline = false         # false = hanya angka (bawaan); true = angka + grafik mini 60 dtk
@@ -172,7 +172,7 @@ Prinsip: **tanpa dependensi GUI baru** — jendela Win32 biasa + GDI (`windows-s
 cara Abdi menggambar ikon tray sendiri. Semua jendela dibuat di thread utama (pemilik message
 loop); sampler hanya menaruh angka di `Latest`/ring buffer.
 
-### 6.1 Widget kecepatan saat ini (menggantikan widget layar NetSpeedMeter)
+### 6.1 Widget kecepatan saat ini
 
 Jendela kecil `WS_POPUP | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_LAYERED` (tanpa tombol
 taskbar), 176×52 px × skala DPI, latar `#1A1D29`, opacity dari konfigurasi:

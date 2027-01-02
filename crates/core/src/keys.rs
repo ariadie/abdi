@@ -36,8 +36,17 @@ pub fn parse(spec: &str) -> Result<KeySpec> {
             ks.code = key_code(&up).ok_or_else(|| bad("tombol tidak dikenal"))?;
         }
     }
-    if !(ks.ctrl || ks.alt || ks.win) {
-        return Err(bad("butuh minimal Ctrl, Alt, atau Win agar tidak mengganggu pengetikan biasa"));
+    // Tombol fungsi F1..F24 bukan tombol ketik, jadi aman berdiri sendiri
+    // (tanpa modifier) tanpa risiko menelan pengetikan biasa.
+    let fungsi = ks
+        .code
+        .strip_prefix('F')
+        .and_then(|s| s.parse::<u8>().ok())
+        .is_some_and(|n| (1..=24).contains(&n));
+    if !(ks.ctrl || ks.alt || ks.win || fungsi) {
+        return Err(bad(
+            "butuh minimal Ctrl, Alt, atau Win agar tidak mengganggu pengetikan biasa (F1–F24 boleh tanpa modifier)",
+        ));
     }
     Ok(ks)
 }
@@ -104,5 +113,21 @@ mod tests {
         assert!(parse("Ctrl+Foo+U").is_err());
         assert!(parse("Ctrl+Shift+Banana").is_err());
         assert!(parse("Ctrl+F25").is_err());
+    }
+
+    #[test]
+    fn standalone_function_keys_are_allowed() {
+        let f6 = parse("F6").unwrap();
+        assert_eq!(f6.code, "F6");
+        assert!(!f6.ctrl && !f6.shift && !f6.alt && !f6.win);
+        assert_eq!(parse("Shift+F6").unwrap().code, "F6");
+        assert_eq!(parse("F1").unwrap().code, "F1");
+        assert_eq!(parse("F24").unwrap().code, "F24");
+        // Tombol non-fungsi tetap wajib minimal Ctrl/Alt/Win.
+        assert!(parse("Enter").is_err());
+        assert!(parse("Home").is_err());
+        // Bukan nomor tombol fungsi yang valid.
+        assert!(parse("F25").is_err());
+        assert!(parse("F0").is_err());
     }
 }

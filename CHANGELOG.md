@@ -1,0 +1,69 @@
+# Changelog
+
+Semua perubahan penting pada Abdi didokumentasikan di berkas ini.
+Format mengikuti [Keep a Changelog](https://keepachangelog.com/id/1.1.0/);
+penomoran versi mengikuti [SemVer](https://semver.org/lang/id/).
+
+## [0.4.2] – 2027-01-02
+
+### Ditambah
+- Bahasa UI **Tionghoa Sederhana** (简体中文): `lang = "zh"` di `abdi.toml`, lengkap dengan
+  `hotkeys.toml` bawaan berbahasa Mandarin (16 hotkey) dan label turunan picker.
+- Tombol fungsi **F1–F24 boleh dipakai tanpa modifier** (`keys = "F6"`); huruf, digit, dan
+  tombol lain tetap wajib minimal Ctrl/Alt/Win agar tidak menelan pengetikan biasa.
+- **Stopwatch timer**: aksi `timer` per `id` (`op = "start"` / `"stop"`) — tombol stop
+  menyisipkan durasi `mm:ss` (menjadi `h:mm:ss` bila ≥ 1 jam) di posisi kursor; pasangan
+  bawaan `Ctrl+Alt+T` / `Ctrl+Alt+Y`.
+- **Subsistem plugin eksternal** (Tingkat 1 — subprocess): program `.exe` apa pun bicara
+  JSON-lines via stdio, didaftarkan lewat `plugins.toml`; dapat menyumbang baris data
+  widget dan aksi yang masuk picker; plugin contoh baterai (`abdi-plugin-contoh.exe`)
+  ikut dibangun.
+- **Toast umpan balik** kecil di pojok layar untuk hasil aksi (timer mulai/ulang/stop,
+  eksekusi plugin) — tanpa dialog, tanpa mengambil fokus.
+
+### Diubah
+- Biner utilitas impor combo di-rename menjadi **`import-combos.exe`** (nama lama biner
+  memuat nama aplikasi pihak ketiga); modul core pendamping ikut di-rename (`combos`).
+- Seluruh README, BUILDING, dokumen desain, dan komentar kode tidak lagi menyebut nama
+  aplikasi pihak ketiga; pesan UI "hotkey gagal didaftarkan" kini generik di ketiga bahasa.
+- Berkas referensi pribadi di folder `legacy/` dipindah keluar repositori (folder
+  `abdi-legacy-privat` di samping repo); folder `legacy/` masuk `.gitignore`.
+
+## [0.4.1] – 2026-12-27
+- Bahasa UI: bawaan **Inggris**, dapat diganti ke **Indonesia** lewat `lang = "id"` di
+  `abdi.toml` (berlaku setelah aplikasi dijalankan ulang); `hotkeys.toml` bawaan dibuat
+  sesuai bahasa pilihan.
+
+## [0.4.0] – 2026-12-27
+- **Picker cari aksi** (Ctrl+Alt+P): daftar semua aksi aktif, filter dengan mengetik,
+  Enter menjalankan; label turunan per aksi per bahasa.
+- Aksi `run`: menjalankan program eksternal seperti Win+R (`.exe`, `.cmd`/`.bat`,
+  dokumen terasosiasi, pintasan `.lnk`) dengan `args` dan `admin = true` (UAC).
+
+## [0.3.2] – 2026-12-26
+- Widget kecepatan bawaan **hanya angka** (`[widget] sparkline = false`); sparkline 60
+  detik dapat diaktifkan kembali lewat konfigurasi.
+
+## [0.3.1] – 2026-12-26
+- Urutan baris widget dapat diatur lewat `[widget] download_first` (bawaan: unggah di atas).
+
+## [0.3.0] – 2026-12-26
+- **Monitor kecepatan jaringan**: widget selalu-di-atas, tooltip tray, riwayat CSV harian
+  per menit (retensi 90 hari), dan grafik trend (1 jam – 30 hari + rentang tanggal kustom,
+  bucket otomatis, ringkasan total/rata-rata/puncak). Adaptor fisik saja; virtual/VPN
+  dibuang lewat regex `exclude`.
+
+## [0.2.1] – 2026-12-26
+- **Tombol panik Esc×5**: menekan-lepas Esc 5× (<1 detik antar-tekan) → dialog konfirmasi →
+  menghentikan semua aplikasi berjendela untuk lepas dari kondisi hang; shell dan proses
+  latar belakang dijaga.
+
+## [0.2.0] – 2026-12-25
+- **Text expander**: hook keyboard low-level, kata kunci → teks (ekspansi *instant*,
+  case-insensitive, hanya di awal kata), saklar dari menu tray, dan utilitas
+  `import-combos` untuk migrasi combo dari berkas ekspor `comboList.json` aplikasi lain.
+
+## [0.1.0] – 2026-12-25
+- MVP awal: hotkey global, transformasi clipboard (pipeline `upper lower title replace
+  regex remove trim snake kebab camel pascal`), penyisipan teks dengan variabel
+  (`#{date}`, `#{clipboard}`, `#{envVar}`, dst.), tray, dan autostart.

@@ -4,7 +4,10 @@
 //! menjalankan message loop (`sys::pump_messages`). Aksi dieksekusi di thread terpisah
 //! agar loop tidak tertahan.
 
-use crate::{actions, chart, expander, lang, logging, net, netstore, paths, picker, sys, widget};
+use crate::{
+    actions, chart, expander, lang, logging, net, netstore, paths, picker, plugins, sys, toast,
+    widget,
+};
 use abdi_core::lang::fill;
 use abdi_core::netmon::{fmt_speed_unit, patch_enabled};
 use abdi_core::{keys, Action, AbdiConfig, HotkeysFile, PickerEntry};
@@ -15,7 +18,7 @@ use global_hotkey::{
 };
 use netstore::{NetState, NetmonConfig};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     str::FromStr,
     sync::{atomic::Ordering, Arc},
     time::{Duration, Instant},
@@ -65,13 +68,21 @@ pub fn run() -> anyhow::Result<()> {
     let net_state = NetState::load(&paths::netmon_state_file());
     let shared = Arc::new(net::NetShared::new(net_cfg.enabled));
     let mut sampler = Some(start_sampler(&shared, &net_cfg));
-    let widget_hwnd: Option<HWND> = match widget::create(shared.clone(), &net_cfg, &net_state) {
-        Ok(h) => Some(h),
-        Err(e) => {
-            tracing::error!("widget: {e:#}");
-            None
-        }
-    };
+
+    // ---- plugin eksternal (plugins.toml) ---------------------------------------
+    if paths::ensure_default_plugins_config().unwrap_or(false) {
+        tracing::info!("plugins.toml bawaan dibuat di {}", paths::config_dir().display());
+    }
+    let plugin_shared = plugins::start();
+
+    let widget_hwnd: Option<HWND> =
+        match widget::create(shared.clone(), plugin_shared.clone(), &net_cfg, &net_state) {
+            Ok(h) => Some(h),
+            Err(e) => {
+                tracing::error!("widget: {e:#}");
+                None
+            }
+        };
     let mut widget_visible = net_state.widget_visible.unwrap_or(net_cfg.widget.show);
     if let Some(h) = widget_hwnd {
         if widget_visible {
@@ -122,6 +133,9 @@ pub fn run() -> anyhow::Result<()> {
         .with_icon(make_icon(true))
         .build()
         .context("tidak bisa membuat ikon tray")?;
+
+    // Jendela toast tersembunyi untuk umpan balik non-modal (mis. aksi timer).
+    toast::create();
 
     // ---- hotkey --------------------------------------------------------------
     let mut hk = Hotkeys::new()?;
@@ -232,6 +246,11 @@ pub fn run() -> anyhow::Result<()> {
                         notify(t.netmon_err_title, &format!("{e}\n\n{}", t.netmon_kept_note));
                     }
                 }
+
+                // Muat ulang plugins.toml: matikan proses lama, jalankan daftar
+                // baru, lalu bangun ulang picker (aksi plugin bisa berubah).
+                plugins::reload();
+                report_failures(hk.apply());
             } else if id == item_record.id() {
                 let want = !net_cfg.enabled;
                 net_cfg.enabled = want;
@@ -299,6 +318,7 @@ pub fn run() -> anyhow::Result<()> {
     if let Some(j) = sampler.take() {
         let _ = j.join();
     }
+    plugins::stop_all();
     hk.clear();
     expander::unhook();
     tracing::info!("Abdi berhenti");
@@ -470,6 +490,26 @@ impl Hotkeys {
                     }
                 }
                 Err(e) => failures.push(format!("{} ({e})", entry.keys)),
+            }
+        }
+        // Aksi plugin yang tidak terikat hotkey tetap tampil di picker (tanpa tombol);
+        // yang terikat hotkey sudah masuk lewat loop di atas.
+        let terpakai: HashSet<(String, String)> = self
+            .config
+            .hotkeys
+            .iter()
+            .filter_map(|h| match &h.action {
+                Action::Plugin { plugin, id } => Some((plugin.clone(), id.clone())),
+                _ => None,
+            })
+            .collect();
+        for a in crate::plugins::actions() {
+            if !terpakai.contains(&(a.plugin_id.clone(), a.action_id.clone())) {
+                self.picker_entries.push(PickerEntry {
+                    label: a.label,
+                    keys: String::new(),
+                    action: Action::Plugin { plugin: a.plugin_id, id: a.action_id },
+                });
             }
         }
         picker::set_entries(std::mem::take(&mut self.picker_entries));

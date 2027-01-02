@@ -1,6 +1,6 @@
-//! Model snippet (pengganti Beeftext): kata kunci diketik → langsung diganti teks.
+//! Model snippet: kata kunci diketik → langsung diganti teks.
 //!
-//! Perilaku mengikuti bawaan Beeftext: pencocokan *case-insensitive*, ekspansi
+//! Perilaku: pencocokan *case-insensitive*, ekspansi
 //! *instant* (begitu kata kunci lengkap diketik, tanpa perlu spasi/Enter), dan
 //! hanya di awal kata (karakter sebelum kata kunci bukan alfanumerik).
 
@@ -19,7 +19,7 @@ pub struct Snippet {
     pub name: String,
     #[serde(default = "yes")]
     pub enabled: bool,
-    /// Kata kunci tidak membedakan huruf besar/kecil (bawaan Beeftext).
+    /// Kata kunci tidak membedakan huruf besar/kecil secara bawaan.
     #[serde(default = "yes")]
     pub case_insensitive: bool,
 }
@@ -97,13 +97,13 @@ pub fn match_at_end<'a>(typed: &str, snippets: &'a [Snippet]) -> Option<(&'a Sni
 }
 
 /// Isi awal `snippets.toml` bila file belum ada (ekspansi idle sampai ada snippet).
-pub const DEFAULT_SNIPPETS_TOML: &str = r##"# Abdi - snippets.toml (text expander, pengganti Beeftext)
+pub const DEFAULT_SNIPPETS_TOML: &str = r##"# Abdi - snippets.toml (text expander)
 # Ketik kata kunci -> langsung diganti `text` (case-insensitive, di awal kata).
 # Variabel: #{date:yyyy-MM-dd}, #{time}, #{dateTime}, #{clipboard}, #{envVar:NAMA};
 # tulis ##{ untuk literal "#{". Saklar `enabled` = ekspansi otomatis aktif.
 #
-# Import dari Beeftext:
-#   import-beeftext "C:\...\beeftext.org\Beeftext\comboList.json" -o "%APPDATA%\abdi\snippets.toml"
+# Import combo dari aplikasi text expander lain (berkas ekspor comboList.json):
+#   import-combos "<folder-data-aplikasi-asal>\comboList.json" -o "%APPDATA%\abdi\snippets.toml"
 
 enabled = true
 

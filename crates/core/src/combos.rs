@@ -1,11 +1,11 @@
-//! Importer Beeftext: baca `comboList.json` (format Beeftext 7.x, fileFormatVersion 10)
-//! dan ubah menjadi daftar [`Snippet`] Abdi.
+//! Importer combo: baca berkas ekspor `comboList.json` (format JSON combo aplikasi
+//! text expander pihak ketiga) dan ubah menjadi daftar [`Snippet`] Abdi.
 //!
 //! Aturan migrasi:
 //! * combo dan grup yang `enabled = false` dilewati (dihitung dalam `skipped`);
-//! * `caseSensitivity` Beeftext: 0/1 → case-insensitive, 2 → case-sensitive;
+//! * `caseSensitivity`: 0/1 → case-insensitive, 2 → case-sensitive;
 //! * `matchingMode` 2 (manual, tidak pernah ekspansi otomatis) dilewati;
-//! * variabel Beeftext (`%@CLIPBOARD()` dll.) tidak diterjemahkan — snippet yang
+//! * variabel format combo (`%@CLIPBOARD()` dll.) tidak diterjemahkan — snippet yang
 //!   memakainya tetap diimpor apa adanya karena Abdi memakai sintaks `#{...}`.
 
 use serde::Deserialize;
@@ -14,7 +14,7 @@ use crate::{snippet::Snippet, Error};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct BeeftextFile {
+struct ComboFile {
     #[serde(default)]
     combos: Vec<Combo>,
     #[serde(default)]
@@ -55,7 +55,7 @@ struct Group {
 
 /// Import `comboList.json`. Mengembalikan (snippet siap pakai, jumlah combo yang dilewati).
 pub fn import(json: &str) -> crate::Result<(Vec<Snippet>, usize)> {
-    let file: BeeftextFile =
+    let file: ComboFile =
         serde_json::from_str(json).map_err(|e| Error::Config(format!("comboList.json: {e}")))?;
     let active_groups: HashSet<&str> =
         file.groups.iter().filter(|g| g.enabled).map(|g| g.uuid.as_str()).collect();

@@ -1,24 +1,24 @@
-//! Import combo Beeftext (`comboList.json`) → `snippets.toml` Abdi.
+//! Import combo dari berkas ekspor `comboList.json` aplikasi text expander lain → `snippets.toml` Abdi.
 //!
 //! Pakai:
 //! ```text
-//! import-beeftext "C:\Users\<u>\AppData\Local\beeftext.org\Beeftext\comboList.json" -o "%APPDATA%\abdi\snippets.toml"
+//! import-combos "C:\Users\<u>\AppData\Local\<folder-data-aplikasi-asal>\comboList.json" -o "%APPDATA%\abdi\snippets.toml"
 //! ```
 //! Tanpa `-o` hasil dicetak ke stdout.
 
-use abdi_core::{beeftext, snippet::SnippetsFile};
+use abdi_core::{combos, snippet::SnippetsFile};
 
 fn main() {
     let mut args = std::env::args().skip(1);
     let Some(input) = args.next() else {
-        eprintln!("pakai: import-beeftext <path\\ke\\comboList.json> [-o output.toml]");
+        eprintln!("pakai: import-combos <path\\ke\\comboList.json> [-o output.toml]");
         std::process::exit(2);
     };
     let output = match (args.next().as_deref(), args.next().as_deref()) {
         (Some("-o"), Some(out)) => Some(out.to_string()),
         (None, None) => None,
         _ => {
-            eprintln!("argumen tidak dikenal; pakai: import-beeftext <comboList.json> [-o out.toml]");
+            eprintln!("argumen tidak dikenal; pakai: import-combos <comboList.json> [-o out.toml]");
             std::process::exit(2);
         }
     };
@@ -30,7 +30,7 @@ fn main() {
             std::process::exit(1);
         }
     };
-    let (snippets, skipped) = match beeftext::import(&json) {
+    let (snippets, skipped) = match combos::import(&json) {
         Ok(r) => r,
         Err(e) => {
             eprintln!("import gagal: {e}");

@@ -1,14 +1,14 @@
-//! Uji migrasi memakai `comboList.json` Beeftext ASLI milik pengguna (fixture)
-//! agar hasil ekspansi 0.2.0 terjamin identik dengan Beeftext yang digantikan.
+//! Uji migrasi memakai berkas ekspor combo JSON ASLI milik pengguna (fixture)
+//! agar hasil ekspansi 0.2.0 terjamin identik dengan aplikasi sumbernya.
 
-use abdi_core::{beeftext, snippet::match_at_end, SnippetsFile};
+use abdi_core::{combos, snippet::match_at_end, SnippetsFile};
 
-const COMBOLIST: &str = include_str!("fixtures/beeftext_comboList.json");
+const COMBOLIST: &str = include_str!("fixtures/comboList.json");
 
 #[test]
 fn imports_all_twelve_live_combos() {
-    let (snips, skipped) = beeftext::import(COMBOLIST).unwrap();
-    assert_eq!(snips.len(), 12, "semua combo Beeftext harus terimpor");
+    let (snips, skipped) = combos::import(COMBOLIST).unwrap();
+    assert_eq!(snips.len(), 12, "semua combo harus terimpor");
     assert_eq!(skipped, 0);
     // Round-trip melalui snippets.toml: hasil import harus tetap valid saat diparse.
     let file = SnippetsFile { enabled: true, snippets: snips.clone() };
@@ -20,7 +20,7 @@ fn imports_all_twelve_live_combos() {
 
 #[test]
 fn spot_check_keywords_and_texts() {
-    let (snips, _) = beeftext::import(COMBOLIST).unwrap();
+    let (snips, _) = combos::import(COMBOLIST).unwrap();
     let find = |k: &str| snips.iter().find(|s| s.keyword == k).unwrap();
     assert_eq!(find(":ass~").text, "Assalamu'alaikum");
     assert_eq!(find(":amn~").text, "Aamiin — semoga bermanfaat!");
@@ -33,9 +33,9 @@ fn spot_check_keywords_and_texts() {
 }
 
 #[test]
-fn matcher_matches_like_beeftext_default() {
-    let (snips, _) = beeftext::import(COMBOLIST).unwrap();
-    // Case-insensitive (bawaan Beeftext: caseSensitivity = 0).
+fn matcher_matches_case_insensitive_default() {
+    let (snips, _) = combos::import(COMBOLIST).unwrap();
+    // Case-insensitive (bawaan format sumber: caseSensitivity = 0).
     let (s, n) = match_at_end(":ASS~", &snips).unwrap();
     assert_eq!((s.keyword.as_str(), n), (":ass~", 5));
     // Longest match: :p03f~ menang atas :p03~.

@@ -2,6 +2,7 @@
 
 use crate::lang::{fill, Lang, Texts};
 use crate::step::Step;
+use crate::timer::TimerOp;
 use crate::{keys, Error, Result};
 use serde::Deserialize;
 use std::collections::HashSet;
@@ -28,6 +29,12 @@ pub enum Action {
         #[serde(default)]
         admin: bool,
     },
+    /// Stopwatch per `id`: `op = "start"` memulai/mengulang, `op = "stop"`
+    /// menghentikan dan menyisipkan durasi (mis. `03:27`) di posisi kursor.
+    Timer { op: TimerOp, id: String },
+    /// Jalankan aksi plugin eksternal (lihat `plugins.toml`):
+    /// `plugin` = id plugin, `id` = id aksi yang ia deklarasikan.
+    Plugin { plugin: String, id: String },
     /// Buka jendela picker: daftar semua aksi aktif + filter ketik-lalu-Enter.
     Picker,
     /// Dialog "Tentang Abdi".
@@ -54,6 +61,11 @@ impl Action {
                     None => fill(t.label_run, &[&nama]),
                 }
             }
+            Action::Timer { op, id } => match op {
+                TimerOp::Start => fill(t.label_timer_start, &[id]),
+                TimerOp::Stop => fill(t.label_timer_stop, &[id]),
+            },
+            Action::Plugin { plugin, id } => fill(t.label_plugin, &[plugin, id]),
             Action::Picker => t.label_picker.to_string(),
             Action::About => t.label_about.to_string(),
         }
@@ -142,6 +154,37 @@ impl HotkeysFile {
                     )));
                 }
             }
+            if let Action::Timer { id, .. } = &hk.action {
+                let id = id.trim();
+                if id.is_empty() {
+                    return Err(Error::Config(format!(
+                        "hotkey {}: `id` timer tidak boleh kosong",
+                        hk.keys
+                    )));
+                }
+                if id.chars().count() > 40 {
+                    return Err(Error::Config(format!(
+                        "hotkey {}: `id` timer terlalu panjang (maks 40 karakter)",
+                        hk.keys
+                    )));
+                }
+            }
+            if let Action::Plugin { plugin, id } = &hk.action {
+                for (apa, nilai) in [("`plugin`", plugin), ("`id`", id)] {
+                    if nilai.trim().is_empty() {
+                        return Err(Error::Config(format!(
+                            "hotkey {}: {} plugin tidak boleh kosong",
+                            hk.keys, apa
+                        )));
+                    }
+                    if nilai.chars().count() > 64 {
+                        return Err(Error::Config(format!(
+                            "hotkey {}: {} plugin terlalu panjang (maks 64 karakter)",
+                            hk.keys, apa
+                        )));
+                    }
+                }
+            }
             if let Some(n) = &hk.name {
                 let t = n.trim();
                 if t.is_empty() {
@@ -165,7 +208,8 @@ impl HotkeysFile {
 
 #[derive(Debug, Clone, PartialEq, Deserialize, Default)]
 pub struct AbdiConfig {
-    /// Bahasa teks antarmuka; bawaan Inggris (`"en"`), `"id"` untuk Indonesia.
+    /// Bahasa teks antarmuka; bawaan Inggris (`"en"`), `"id"` untuk Indonesia,
+    /// `"zh"` untuk Tionghoa Sederhana.
     #[serde(default)]
     pub lang: Lang,
 }
@@ -183,13 +227,13 @@ impl AbdiConfig {
 
 /// Isi awal `abdi.toml`.
 pub const DEFAULT_ABDI_TOML: &str = r##"# Abdi - abdi.toml
-# UI language: "en" (English, default) or "id" (Indonesian).
+# UI language: "en" (English, default), "id" (Indonesian) or "zh" (Simplified Chinese).
 # Takes effect after Abdi is restarted.
 lang = "en"
 "##;
 
 // ---------------------------------------------------------------------------
-// Isi awal hotkeys.toml — dua bahasa (EN bawaan, ID opsional)
+// Isi awal hotkeys.toml — tiga bahasa (EN bawaan, ID & ZH opsional)
 // ---------------------------------------------------------------------------
 
 /// Isi awal `hotkeys.toml` sesuai bahasa pilihan.
@@ -197,6 +241,7 @@ pub fn default_hotkeys_toml(lang: Lang) -> &'static str {
     match lang {
         Lang::En => DEFAULT_HOTKEYS_TOML_EN,
         Lang::Id => DEFAULT_HOTKEYS_TOML_ID,
+        Lang::Zh => DEFAULT_HOTKEYS_TOML_ZH,
     }
 }
 
@@ -207,6 +252,8 @@ pub const DEFAULT_HOTKEYS_TOML_EN: &str = r##"# Abdi - hotkeys.toml
 #   insert              : type text, may contain #{date:yyyy-MM-dd}, #{clipboard}, #{envVar:NAME}
 #   clipboard_transform : read clipboard -> pipeline -> paste (paste = false: only save to clipboard)
 #   run                 : launch an external program (.exe/.cmd/.bat/.lnk); optional args = ["..."], admin = true (UAC)
+#   timer               : stopwatch per id; op = "start" begins/restarts, op = "stop" inserts the duration (mm:ss)
+#   plugin              : run an external plugin action declared in plugins.toml
 #   picker              : open the list of all actions; type to filter, Enter runs
 #   about               : the About dialog
 # `name` (optional) = the label shown in the picker; without a name the label is derived from the action.
@@ -282,6 +329,16 @@ name = "Code <date>"
 action = { type = "insert", text = "Code #{date:yyyy-MM-dd}" }
 
 [[hotkey]]
+keys = "Ctrl+Alt+T"
+name = "Start timer"
+action = { type = "timer", op = "start", id = "timer" }
+
+[[hotkey]]
+keys = "Ctrl+Alt+Y"
+name = "Stop timer (insert duration)"
+action = { type = "timer", op = "stop", id = "timer" }
+
+[[hotkey]]
 keys = "Ctrl+Shift+0"
 name = "About Abdi"
 action = { type = "about" }
@@ -294,6 +351,8 @@ pub const DEFAULT_HOTKEYS_TOML_ID: &str = r##"# Abdi - hotkeys.toml
 #   insert              : mengetik teks, boleh berisi #{date:yyyy-MM-dd}, #{clipboard}, #{envVar:NAMA}
 #   clipboard_transform : ambil teks clipboard -> pipeline -> tempel (paste = false: hanya simpan ke clipboard)
 #   run                 : jalankan program eksternal (.exe/.cmd/.bat/.lnk); opsional args = ["..."], admin = true (UAC)
+#   timer               : stopwatch per id; op = "start" memulai/mengulang, op = "stop" menyisipkan durasi (mm:ss)
+#   plugin              : jalankan aksi plugin eksternal yang terdaftar di plugins.toml
 #   picker              : buka daftar semua aksi; cari dengan mengetik, Enter menjalankan
 #   about               : dialog tentang Abdi
 # `name` (opsional) = label yang tampil di picker; tanpa name, label diturunkan dari aksinya.
@@ -369,8 +428,117 @@ name = "Code <tanggal>"
 action = { type = "insert", text = "Code #{date:yyyy-MM-dd}" }
 
 [[hotkey]]
+keys = "Ctrl+Alt+T"
+name = "Mulai timer"
+action = { type = "timer", op = "start", id = "timer" }
+
+[[hotkey]]
+keys = "Ctrl+Alt+Y"
+name = "Hentikan timer (sisipkan durasi)"
+action = { type = "timer", op = "stop", id = "timer" }
+
+[[hotkey]]
 keys = "Ctrl+Shift+0"
 name = "Tentang Abdi"
+action = { type = "about" }
+"##;
+
+pub const DEFAULT_HOTKEYS_TOML_ZH: &str = r##"# Abdi - hotkeys.toml
+# 修改此文件后：右键点击托盘图标 -> "重新加载配置"。
+#
+# 动作：
+#   insert              : 输入文本，可包含 #{date:yyyy-MM-dd}、#{clipboard}、#{envVar:NAME}
+#   clipboard_transform : 读取剪贴板 -> 管道 -> 粘贴（paste = false：仅保存到剪贴板）
+#   run                 : 启动外部程序 (.exe/.cmd/.bat/.lnk)；可选 args = ["..."]、admin = true (UAC)
+#   timer               : 按 id 计的秒表；op = "start" 开始/重新开始，op = "stop" 插入时长 (mm:ss)
+#   plugin              : 运行 plugins.toml 中声明的外部插件动作
+#   picker              : 打开所有操作的列表；输入以筛选，Enter 运行
+#   about               : "关于 Abdi" 对话框
+# `name`（可选）= 选择器中显示的标签；不填 name 时标签由动作派生。
+# 管道步骤：upper, lower, title, replace, regex, remove, trim, snake, kebab, camel, pascal
+
+[[hotkey]]
+keys = "Ctrl+Alt+P"
+name = "查找操作 (picker)"
+action = { type = "picker" }
+
+[[hotkey]]
+keys = "Ctrl+Shift+U"
+name = "全部大写 (来自剪贴板)"
+action = { type = "clipboard_transform", pipeline = [ { step = "upper" } ] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+L"
+name = "全部小写 (来自剪贴板)"
+action = { type = "clipboard_transform", pipeline = [ { step = "lower" } ] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+K"
+name = "标题式大小写 (来自剪贴板)"
+action = { type = "clipboard_transform", pipeline = [
+  { step = "title", small_words = ["a", "an", "and", "of", "the", "in", "on", "for", "to"] },
+] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+8"
+name = "空格转下划线"
+action = { type = "clipboard_transform", pipeline = [ { step = "replace", from = " ", to = "_" } ] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+9"
+name = "下划线转空格"
+action = { type = "clipboard_transform", pipeline = [ { step = "replace", from = "_", to = " " } ] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+S"
+name = "snake_case"
+action = { type = "clipboard_transform", pipeline = [ { step = "snake" } ] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+P"
+name = "空格转下划线，保留大小写"
+action = { type = "clipboard_transform", pipeline = [ { step = "replace", from = " ", to = "_" } ] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+7"
+name = "去除项目路径前缀"
+action = { type = "clipboard_transform", pipeline = [
+  { step = "remove", text = 'D:\Proyek\contoh\' },
+] }
+
+[[hotkey]]
+keys = "Ctrl+Shift+D"
+name = "今天的日期 (yyyy-MM-dd)"
+action = { type = "insert", text = "#{date:yyyy-MM-dd}" }
+
+[[hotkey]]
+keys = "Ctrl+Shift+E"
+name = "紧凑日期 (yyyyMMdd)"
+action = { type = "insert", text = "#{date:yyyyMMdd}" }
+
+[[hotkey]]
+keys = "Ctrl+Shift+A"
+name = "日期 + 时间"
+action = { type = "insert", text = "#{date:yyyy-MM-dd HH:mm}" }
+
+[[hotkey]]
+keys = "Ctrl+Shift+C"
+name = "Code <日期>"
+action = { type = "insert", text = "Code #{date:yyyy-MM-dd}" }
+
+[[hotkey]]
+keys = "Ctrl+Alt+T"
+name = "开始计时"
+action = { type = "timer", op = "start", id = "timer" }
+
+[[hotkey]]
+keys = "Ctrl+Alt+Y"
+name = "停止计时 (插入时长)"
+action = { type = "timer", op = "stop", id = "timer" }
+
+[[hotkey]]
+keys = "Ctrl+Shift+0"
+name = "关于 Abdi"
 action = { type = "about" }
 "##;
 
@@ -380,10 +548,10 @@ mod tests {
     use crate::step::run_pipeline;
 
     #[test]
-    fn default_config_en_and_id_are_valid_and_complete() {
-        for lang in [Lang::En, Lang::Id] {
+    fn default_config_all_languages_are_valid_and_complete() {
+        for lang in [Lang::En, Lang::Id, Lang::Zh] {
             let f = HotkeysFile::parse(default_hotkeys_toml(lang)).expect("default harus valid");
-            assert_eq!(f.hotkeys.len(), 14);
+            assert_eq!(f.hotkeys.len(), 16);
             assert!(f.hotkeys.iter().all(|h| h.enabled));
             assert!(f.hotkeys.iter().all(|h| h.name.is_some()));
             assert!(f.hotkeys.iter().any(|h| h.action == Action::Picker));
@@ -489,6 +657,45 @@ action = { type = "clipboard_transform", pipeline = [ { step = "regex", pattern 
     }
 
     #[test]
+    fn timer_action_parses_and_validates() {
+        let f = HotkeysFile::parse(
+            "[[hotkey]]\nkeys = \"Ctrl+Alt+T\"\naction = { type = \"timer\", op = \"start\", id = \"cek\" }\n",
+        )
+        .unwrap();
+        assert_eq!(f.hotkeys[0].action, Action::Timer { op: TimerOp::Start, id: "cek".into() });
+        // `op` selain start/stop ditolak oleh serde
+        let salah =
+            "[[hotkey]]\nkeys = \"Ctrl+Alt+T\"\naction = { type = \"timer\", op = \"pause\", id = \"cek\" }\n";
+        assert!(HotkeysFile::parse(salah).is_err());
+        // `id` kosong ditolak
+        let kosong =
+            "[[hotkey]]\nkeys = \"Ctrl+Alt+T\"\naction = { type = \"timer\", op = \"start\", id = \"  \" }\n";
+        assert!(HotkeysFile::parse(kosong).is_err());
+    }
+
+    #[test]
+    fn default_tomls_have_a_matching_timer_pair() {
+        for lang in [Lang::En, Lang::Id, Lang::Zh] {
+            let f = HotkeysFile::parse(default_hotkeys_toml(lang)).expect("default harus valid");
+            let id_of = |h: &Hotkey| match &h.action {
+                Action::Timer { id, .. } => id.clone(),
+                _ => panic!("bukan timer"),
+            };
+            let start = f
+                .hotkeys
+                .iter()
+                .find(|h| matches!(h.action, Action::Timer { op: TimerOp::Start, .. }))
+                .expect("entri start ada");
+            let stop = f
+                .hotkeys
+                .iter()
+                .find(|h| matches!(h.action, Action::Timer { op: TimerOp::Stop, .. }))
+                .expect("entri stop ada");
+            assert_eq!(id_of(start), id_of(stop), "start dan stop harus berbagi id");
+        }
+    }
+
+    #[test]
     fn name_validation() {
         let valid = "[[hotkey]]\nkeys = \"Ctrl+Alt+O\"\nname = \"Cek level fan\"\naction = { type = \"about\" }\n";
         assert_eq!(HotkeysFile::parse(valid).unwrap().hotkeys[0].name.as_deref(), Some("Cek level fan"));
@@ -524,8 +731,21 @@ action = { type = "clipboard_transform", pipeline = [ { step = "regex", pattern 
                 .derived_label(Lang::En),
             "run: OmenHwCtl.cmd -GetFanLevel"
         );
+        assert_eq!(
+            Action::Timer { op: TimerOp::Start, id: "cek".into() }.derived_label(Lang::En),
+            "start timer: cek"
+        );
+        assert_eq!(
+            Action::Timer { op: TimerOp::Stop, id: "cek".into() }.derived_label(Lang::Id),
+            "hentikan timer: cek"
+        );
         assert_eq!(Action::Picker.derived_label(Lang::En), "Open the action list (picker)");
         assert_eq!(Action::Picker.derived_label(Lang::Id), "Buka daftar aksi (picker)");
+        assert_eq!(Action::Picker.derived_label(Lang::Zh), "打开操作列表 (picker)");
+        assert_eq!(
+            Action::Insert { text: "Catatan #{date:dd MMMM yyyy}: ".into() }.derived_label(Lang::Zh),
+            "输入: \"Catatan …:\""
+        );
         assert_eq!(Action::About.derived_label(Lang::En), "About Abdi");
     }
 
@@ -547,6 +767,8 @@ action = { type = "clipboard_transform", pipeline = [ { step = "regex", pattern 
         assert_eq!(AbdiConfig::default(), AbdiConfig::load(Path::new("Z:/tentu/tidak/ada/abdi.toml")).unwrap());
         let id: AbdiConfig = toml::from_str("lang = \"id\"").unwrap();
         assert_eq!(id.lang, Lang::Id);
+        let zh: AbdiConfig = toml::from_str("lang = \"zh\"").unwrap();
+        assert_eq!(zh.lang, Lang::Zh);
         let bawaan_valid: Result<AbdiConfig> = toml::from_str(DEFAULT_ABDI_TOML).map_err(|e| Error::Config(e.to_string()));
         assert_eq!(bawaan_valid.unwrap().lang, Lang::En);
     }

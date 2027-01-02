@@ -1,4 +1,4 @@
-//! Text expander (pengganti Beeftext): hook keyboard low-level (`WH_KEYBOARD_LL`)
+//! Text expander: hook keyboard low-level (`WH_KEYBOARD_LL`)
 //! + buffer ketikan + ekspansi kata kunci → teks.
 //!
 //! * Hanya ketikan biasa (tanpa Ctrl/Alt/Win) yang diobservasi.

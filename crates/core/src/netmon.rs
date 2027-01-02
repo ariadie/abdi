@@ -1,4 +1,4 @@
-//! Monitor kecepatan jaringan (pengganti dasar NetSpeedMeter): format angka,
+//! Monitor kecepatan jaringan: format angka,
 //! format CSV harian per menit, dan agregasi trend untuk grafik.
 //!
 //! Modul ini murni (tanpa I/O, tanpa Win32) agar mudah diuji. Penulisan file
@@ -17,7 +17,7 @@ const SPEED_UNITS: [&str; 5] = ["B/s", "KB/s", "MB/s", "GB/s", "TB/s"];
 const BIT_UNITS: [&str; 5] = ["bps", "Kbps", "Mbps", "Gbps", "Tbps"];
 const SIZE_UNITS: [&str; 5] = ["B", "KB", "MB", "GB", "TB"];
 
-/// Satuan tampilan kecepatan. Bawaan `bits` seperti NetSpeedMeter (desimal: 1 Mbps = 1000 Kbps).
+/// Satuan tampilan kecepatan. Bawaan `bits` (desimal: 1 Mbps = 1000 Kbps).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum SpeedUnit {
@@ -66,7 +66,7 @@ pub fn fmt_speed(bytes_per_sec: u64) -> String {
     fmt_unit(bytes_per_sec, &SPEED_UNITS)
 }
 
-/// Kecepatan dalam bit per detik, basis 1000 (gaya NetSpeedMeter): `3,15 Mbps`.
+/// Kecepatan dalam bit per detik, basis 1000 (desimal): `3,15 Mbps`.
 pub fn fmt_bits(bytes_per_sec: u64) -> String {
     let bits = bytes_per_sec.saturating_mul(8);
     if bits < 1000 {
@@ -589,7 +589,7 @@ mod tests {
     }
 
     #[test]
-    fn bits_formatting_matches_netspeedmeter_style() {
+    fn bits_formatting_matches_decimal_style() {
         assert_eq!(fmt_bits(0), "0 bps");
         assert_eq!(fmt_bits(123), "984 bps");
         assert_eq!(fmt_bits(125), "1 Kbps");

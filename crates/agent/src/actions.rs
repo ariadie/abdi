@@ -4,7 +4,9 @@
 //! mencegah aksi menumpuk (mis. tombol ditahan sehingga hotkey berulang).
 
 use crate::sys;
+use crate::toast;
 use abdi_core::lang::fill;
+use abdi_core::timer::TimerOutcome;
 use abdi_core::{step::run_pipeline, vars, Action};
 use anyhow::{anyhow, Context as _};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -64,6 +66,46 @@ pub fn execute(action: &Action) -> anyhow::Result<()> {
             Ok(())
         }
         Action::Run { program, args, admin } => sys::shell_execute(program, args, *admin),
+        Action::Timer { op, id } => {
+            let now = chrono::Local::now().naive_local();
+            let t = crate::lang::t();
+            let hasil = crate::timer::handle(id, *op, now);
+            let (pesan, warna) = match hasil {
+                Some(TimerOutcome::Started) => {
+                    tracing::info!("timer '{id}' dimulai");
+                    (fill(t.timer_toast_started, &[id]), toast::HIJAU)
+                }
+                Some(TimerOutcome::Restarted) => {
+                    tracing::info!("timer '{id}' diulang dari nol");
+                    (fill(t.timer_toast_restarted, &[id]), toast::KUNING)
+                }
+                Some(TimerOutcome::Stopped(durasi)) => {
+                    tracing::info!("timer '{id}' berhenti: {durasi}");
+                    sys::wait_modifiers_released(MODIFIER_TIMEOUT);
+                    insert_text(&durasi)?;
+                    (fill(t.timer_toast_stopped, &[id, &durasi]), toast::BIRU)
+                }
+                None => {
+                    tracing::warn!("timer '{id}': stop tanpa start — diabaikan");
+                    (fill(t.timer_toast_none, &[id]), toast::ABU)
+                }
+            };
+            toast::show(&pesan, warna);
+            Ok(())
+        }
+        Action::Plugin { plugin, id } => {
+            match crate::plugins::exec(plugin, id) {
+                Ok(teks) => {
+                    tracing::info!("plugin '{plugin}/{id}': {teks}");
+                    toast::show(&teks, toast::HIJAU);
+                }
+                Err(teks) => {
+                    tracing::warn!("plugin '{plugin}/{id}': {teks}");
+                    toast::show(&teks, toast::KUNING);
+                }
+            }
+            Ok(())
+        }
         Action::Picker => {
             // Jendela picker dibuat di thread main-loop: buka/tutup hanya
             // diteruskan; peristiwa hotkey picker ditangani langsung di app.rs.

@@ -42,6 +42,10 @@ pub fn netmon_state_file() -> PathBuf {
     netmon_dir().join("state.toml")
 }
 
+pub fn plugins_file() -> PathBuf {
+    config_dir().join("plugins.toml")
+}
+
 /// Buat folder konfigurasi dan `hotkeys.toml` bawaan bila belum ada.
 /// Mengembalikan `true` bila file baru dibuat. Isi bawaan mengikuti bahasa UI.
 pub fn ensure_default_config(lang: Lang) -> std::io::Result<bool> {
@@ -76,5 +80,17 @@ pub fn ensure_default_netmon_config() -> std::io::Result<bool> {
         return Ok(false);
     }
     std::fs::write(&file, crate::netstore::DEFAULT_NETMON_TOML)?;
+    Ok(true)
+}
+
+/// Buat `plugins.toml` bawaan bila belum ada (isi: contoh dikomentari).
+/// Mengembalikan `true` bila file baru dibuat.
+pub fn ensure_default_plugins_config() -> std::io::Result<bool> {
+    std::fs::create_dir_all(config_dir())?;
+    let file = plugins_file();
+    if file.exists() {
+        return Ok(false);
+    }
+    std::fs::write(&file, abdi_core::plugin::DEFAULT_PLUGINS_TOML)?;
     Ok(true)
 }

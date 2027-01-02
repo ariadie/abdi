@@ -1,7 +1,7 @@
-//! Konversi format tanggal ala AutoHotkey (`yyyy-MM-dd HH:mm`) ke format strftime chrono,
+//! Konversi format tanggal gaya Windows (`.NET`, `yyyy-MM-dd HH:mm`) ke format strftime chrono,
 //! supaya format dari skrip lama bisa disalin apa adanya.
 //!
-//! Token (huruf besar/kecil dibedakan, seperti AutoHotkey / Windows):
+//! Token (huruf besar/kecil dibedakan, seperti Windows):
 //! `yyyy yy MMMM MMM MM M dddd ddd dd d HH H hh h mm m ss s tt t`.
 //! Teks literal diapit tanda petik tunggal: `yyyy'T'HH`.
 

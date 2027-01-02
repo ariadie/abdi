@@ -80,7 +80,7 @@ Ingat: path exe di autostart (lihat bagian *Menjalankan*) harus ikut diperbarui 
 |---|---|---|
 | `D:\cargo-target\abdi\debug\abdi.exe` | ~7 MB | untuk pengembangan; lebih lambat |
 | `D:\cargo-target\abdi\release\abdi.exe` | ~2,3 MB | dipakai untuk pemakaian harian & autostart |
-| `D:\cargo-target\abdi\release\import-beeftext.exe` | ~300 KB | utilitas import `comboList.json` Beeftext → `snippets.toml` |
+| `D:\cargo-target\abdi\release\import-combos.exe` | ~300 KB | utilitas impor combo text expander (`comboList.json`) → `snippets.toml` |
 
 Waktu build kasar di laptop kelas menengah: release bersih ±1 menit,
 inkremental ±20 detik.
@@ -97,19 +97,17 @@ cargo build --release
 ## Menguji
 
 ```powershell
-cargo test -p abdi-core   # tes logika inti (40 tes; cepat, tanpa UI)
-cargo test                # seluruh workspace (+3 tes netstore di agent)
+cargo test -p abdi-core   # tes logika inti (72 tes; cepat, tanpa UI)
+cargo test                # seluruh workspace (+4 tes di agent; 1 diabaikan)
 ```
 
-Tes di `core` antara lain mengunci perilaku hasil terjemahan skrip
-AutoHotkey lama (`default_pipelines_do_what_the_ahk_script_did`,
-`dates_like_the_ahk_script`) dan migrasi Beeftext — `tests/migration.rs`
-memakai `comboList.json` asli sebagai fixture; ada juga 5 tes tombol
-panik Esc×5 (`panic.rs`) dan 13 tes netmon (`netmon.rs`: format bit/byte per detik, CSV
-harian, bucket & agregasi, gap, sumbu, rentang, `patch_enabled`). Di
-`crates/agent/src/netstore.rs` ada 3 tes untuk `netmon.toml` (bawaan, validasi, `unit`
-bits/bytes) serta tulis/baca/prune CSV. Bila Anda mengubah pipeline/snippet bawaan,
-perbarui juga asersi tes tersebut.
+Tes di `core` antara lain mengunci perilaku pipeline bawaan dan migrasi
+combo — `tests/migration.rs` memakai berkas ekspor JSON asli sebagai
+fixture; ada juga tes tombol panik Esc×5 (`panic.rs`) dan tes netmon
+(`netmon.rs`: format bit/byte per detik, CSV harian, bucket & agregasi, gap, sumbu,
+rentang, `patch_enabled`). Di `crates/agent/src/netstore.rs` ada tes untuk
+`netmon.toml` (bawaan, validasi, `unit` bits/bytes) serta tulis/baca/prune CSV.
+Bila Anda mengubah pipeline/snippet bawaan, perbarui juga asersi tes tersebut.
 
 ## Menjalankan
 
@@ -151,10 +149,9 @@ reg add "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v Abdi /t REG_SZ /
 Abdi adalah satu file exe tanpa installer dan tanpa dependensi runtime tambahan:
 
 1. Salin `D:\cargo-target\abdi\release\abdi.exe` ke mesin/lokasi tujuan.
-2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (13 hotkey hasil
-   terjemahan skrip AutoHotkey).
-3. Sesuaikan `hotkeys.toml` dan `snippets.toml` (import combo Beeftext bila ada:
-   `import-beeftext "...\comboList.json" -o "%APPDATA%\abdi\snippets.toml"`), lalu pilih
+2. Jalankan sekali → `hotkeys.toml` bawaan dibuat otomatis (16 hotkey sesuai bahasa pilihan).
+3. Sesuaikan `hotkeys.toml` dan `snippets.toml` (impor combo aplikasi text expander lain bila ada:
+   `import-combos "<folder-data-aplikasi-asal>\comboList.json" -o "%APPDATA%\abdi\snippets.toml"`), lalu pilih
    "Jalankan saat login" dari tray.
 
 Konfigurasi dan log **tidak** ikut terkopot ke folder exe, jadi mengganti exe
@@ -166,7 +163,7 @@ tidak menghapus konfigurasi.
 |---|---|
 | `Access is denied (os error 5)` saat build | `abdi.exe` masih berjalan (file terkunci). `taskkill /IM abdi.exe /F` lalu build lagi |
 | `link.exe not found` | VS Build Tools + workload C++ belum terpasang |
-| Saat start: "Sebagian hotkey gagal didaftarkan" | Kombinasi tombol dipegang program lain (AutoHotkey, Beeftext). Tutup programnya, lalu tray → "Muat ulang konfigurasi". Daftar hotkey yang gagal ada di log harian |
+| Saat start: "Sebagian hotkey gagal didaftarkan" | Kombinasi tombol dipegang aplikasi lain yang juga memakai hotkey global. Tutup aplikasinya, lalu tray → "Muat ulang konfigurasi". Daftar hotkey yang gagal ada di log harian |
 | Dialog "Abdi sudah berjalan" | Instance kedua ditolak oleh singleton (`Local\Abdi.Agent.Singleton`). Gunakan instance yang ada |
 | Hotkey tidak bereaksi di aplikasi tertentu | Aplikasi itu berjalan sebagai Administrator (UIPI memblokir input yang disuntikkan agen biasa). Jalankan Abdi sebagai admin bila memang perlu |
 | Konfigurasi salah, Abdi jalan tanpa hotkey | Perbaiki `hotkeys.toml`, lalu tray → "Muat ulang konfigurasi"; galat parse tercatat di log |

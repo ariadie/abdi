@@ -12,20 +12,20 @@ use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::path::Path;
 
-pub const DEFAULT_NETMON_TOML: &str = r##"# Abdi - monitor kecepatan jaringan (pengganti dasar NetSpeedMeter)
+pub const DEFAULT_NETMON_TOML: &str = r##"# Abdi - monitor kecepatan jaringan
 # Kecepatan unduh/unggah dibaca dari penghitung byte adaptor fisik (GetIfTable2).
 # Riwayat harian disimpan di %LOCALAPPDATA%\abdi\netmon\YYYY-MM-DD.csv (1 baris/menit).
 
 enabled = true            # rekam riwayat kecepatan (menu tray: "Rekam kecepatan jaringan")
 interval_ms = 1000        # 500..5000
 retention_days = 90       # file harian lebih tua dari ini dihapus
-unit = "bits"             # "bits" (Mbps/Kbps, seperti NetSpeedMeter) atau "bytes" (MB/s, KB/s)
+unit = "bits"             # "bits" (Mbps/Kbps) atau "bytes" (MB/s, KB/s)
 adapters = "auto"         # "auto" (semua adaptor fisik) atau daftar alias: ["Wi-Fi"]
 exclude = "(?i)vpn|tailscale|zerotier|wintun|wireguard|tap|tun|hyper-v|vmware|virtualbox|loopback"
 
 [widget]
 show = true
-download_first = false    # false = unggah di atas (seperti NetSpeedMeter), true = unduh di atas
+download_first = false    # false = unggah di atas, true = unduh di atas
 opacity = 0.92            # 0.2..1.0
 font_size = 9             # pt, mengikuti skala DPI Windows
 sparkline = false         # false = hanya angka (bawaan); true = angka + grafik mini 60 dtk
@@ -84,7 +84,7 @@ impl Adapters {
 pub struct WidgetCfg {
     #[serde(default = "yes")]
     pub show: bool,
-    /// `false` (bawaan) = baris unggah di atas, unduh di bawah (seperti NetSpeedMeter).
+    /// `false` (bawaan) = baris unggah di atas, unduh di bawah.
     #[serde(default = "no")]
     pub download_first: bool,
     #[serde(default = "def_opacity")]

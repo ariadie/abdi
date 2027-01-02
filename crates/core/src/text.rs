@@ -103,7 +103,7 @@ pub fn title_case(s: &str, small_words: &[String]) -> String {
 }
 
 /// Ganti semua kemunculan `from` dengan `to`. Tidak membedakan huruf besar/kecil
-/// bila `case_sensitive == false` (perilaku bawaan `StrReplace` AutoHotkey).
+/// bila `case_sensitive == false`.
 pub fn replace_all(s: &str, from: &str, to: &str, case_sensitive: bool) -> String {
     if from.is_empty() {
         return s.to_string();
